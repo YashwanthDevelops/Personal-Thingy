@@ -14,6 +14,8 @@ npm run dev
 
 Save the password printed by setup, then sign in at the URL Vite prints. Data is stored locally in `data/planner.sqlite`.
 
+If you lose the password, run `npm run reset-password` from the project folder.
+
 ## Development
 
 `npm test` runs the planner tests. `npm run build` checks and builds the website.

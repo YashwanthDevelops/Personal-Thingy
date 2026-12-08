@@ -8,6 +8,7 @@
   },
   "scripts": {
     "setup": "node --env-file-if-exists=.env server/setup.ts",
+    "reset-password": "node --env-file-if-exists=.env server/setup.ts --reset-password",
     "dev": "concurrently -k -n server,website \"node --env-file-if-exists=.env --watch server/index.ts\" \"vite\"",
     "check": "tsc --noEmit",
     "build": "npm run check && vite build",

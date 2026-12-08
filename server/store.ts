@@ -9,6 +9,12 @@ const ownerId = 'owner'
 export const sessionSeconds = 60 * 60 * 24 * 7
 const tokenHash = (token: string) => createHash('sha256').update(token).digest('hex')
 
+function generateCredentials() {
+  const password = randomBytes(24).toString('base64url')
+  const salt = randomBytes(16).toString('hex')
+  return { password, salt, hash: scryptSync(password, salt, 64) }
+}
+
 function transaction<T>(db: DatabaseSync, work: () => T) {
   db.exec('BEGIN IMMEDIATE')
   try {
@@ -87,11 +93,19 @@ export function openStore(path: string) {
     close: () => db.close(),
     createOwner(timeZone: string) {
       localDate(timeZone)
-      const password = randomBytes(24).toString('base64url')
-      const salt = randomBytes(16).toString('hex')
+      const { password, salt, hash } = generateCredentials()
       const result = db.prepare('INSERT INTO owner VALUES (?, ?, ?, ?) ON CONFLICT(id) DO NOTHING')
-        .run(ownerId, salt, scryptSync(password, salt, 64), timeZone)
+        .run(ownerId, salt, hash, timeZone)
       return result.changes === 1 ? password : null
+    },
+    resetOwnerPassword() {
+      const { password, salt, hash } = generateCredentials()
+      return transaction(db, () => {
+        const result = db.prepare('UPDATE owner SET salt = ?, password_hash = ? WHERE id = ?').run(salt, hash, ownerId)
+        if (result.changes === 0) return null
+        db.prepare('DELETE FROM sessions WHERE owner_id = ?').run(ownerId)
+        return password
+      })
     },
     signIn(password: string) {
       const owner = findOwner.get(ownerId) as { salt: string; password_hash: Uint8Array } | undefined
@@ -99,8 +113,11 @@ export function openStore(path: string) {
       const token = randomBytes(32).toString('hex')
       const now = Date.now()
       db.prepare('DELETE FROM sessions WHERE expires_at <= ?').run(now)
-      db.prepare('INSERT INTO sessions VALUES (?, ?, ?)').run(tokenHash(token), ownerId, now + sessionSeconds * 1000)
-      return token
+      const result = db.prepare(`
+        INSERT INTO sessions (token_hash, owner_id, expires_at)
+        SELECT ?, id, ? FROM owner WHERE id = ? AND salt = ? AND password_hash = ?
+      `).run(tokenHash(token), now + sessionSeconds * 1000, ownerId, owner.salt, owner.password_hash)
+      return result.changes === 1 ? token : null
     },
     findSession(token: string) {
       return db.prepare(`

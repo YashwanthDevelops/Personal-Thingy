@@ -119,13 +119,18 @@ function App() {
           <h1>Sign in</h1>
           <form className="surface login-form" onSubmit={signIn}>
             <label htmlFor="password">Owner password</label>
-            <input id="password" type="password" autoComplete="current-password" required
+            <p id="password-help" className="metadata">Use the password printed when you ran <code>npm run setup</code>.</p>
+            <input id="password" type="password" autoComplete="current-password" aria-describedby="password-help" required
               value={password} disabled={busy} onChange={event => setPassword(event.target.value)} />
             {error && <p className="error" role="alert">{error}</p>}
             <GlassButton material="tinted" className="primary-glass" type="submit" disabled={busy}>
               {busy ? 'Signing in…' : 'Sign in'}
             </GlassButton>
           </form>
+          <details className="sign-in-help" open={Boolean(error) || undefined}>
+            <summary>First time or lost your password?</summary>
+            <p>Open a terminal in the Personal-Thingy folder. Run <code>npm run setup</code> to create your account, or <code>npm run reset-password</code> to replace a lost password. Paste the printed password above.</p>
+          </details>
         </main>
       ) : (
         <Today plan={plan} busy={busy} error={error} clearError={() => setError('')} save={save} />

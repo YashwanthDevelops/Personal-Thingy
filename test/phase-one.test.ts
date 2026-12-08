@@ -41,8 +41,8 @@ test('a private plan survives refresh, sign-out, and a database reopen', async t
     })
   }
 
-  async function signIn() {
-    const response = await post('session', { password })
+  async function signIn(ownerPassword = password) {
+    const response = await post('session', { password: ownerPassword })
     assert.equal(response.status, 204)
     const cookie = response.headers.get('set-cookie')
     assert(cookie?.includes('HttpOnly'))
@@ -115,6 +115,17 @@ test('a private plan survives refresh, sign-out, and a database reopen', async t
     assert.equal(restored.tasks[0].completedQuantity, 1)
     await change({ action: 'accept', accepted: true })
     assert.equal((await (await getToday(session)).json()).accepted, true)
+  })
+
+  await t.test('password reset revokes sessions and preserves the plan', async () => {
+    const oldSession = await signIn()
+    const before = await (await getToday(oldSession)).json()
+    const replacement = store.resetOwnerPassword()
+    assert(replacement)
+    assert.notEqual(replacement, password)
+    assert.equal((await getToday(oldSession)).status, 401)
+    assert.equal((await post('session', { password })).status, 401)
+    assert.deepEqual(await (await getToday(await signIn(replacement))).json(), before)
   })
 })
 
