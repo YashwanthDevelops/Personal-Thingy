@@ -1,12 +1,12 @@
 # Delivery plan
 
-Complete the laptop website through Phase 5 before starting the mobile companion in Phase 6. The website establishes the account, database, and task operations that the phone will reuse. Each phase has an observable completion check. Record the results in [Progress](PROGRESS.md).
+Complete the laptop website through Phase 5 before starting the mobile companion in Phase 6. The website establishes the account, database, and task operations that the phone will reuse. Verify each phase, record the results in [Progress](PROGRESS.md), and push the completed phase to GitHub before moving on.
 
 ## Laptop website
 
 ### Phase 1 — Account and saved day
 
-Choose the hosting, authentication, and relational database providers. Set up the React and TypeScript website, server, and owner sign-in. Implement the dated plan and task records from [Architecture](ARCHITECTURE.md), including stable IDs, a planning time zone, and one plan per owner per local date.
+Run the React and TypeScript website on the laptop with a Node server, private owner sign-in, and SQLite. Target a single Node host with a persistent disk for the Phase 5 release. Implement the dated plan and task records, including stable IDs, a planning time zone, and one plan per owner per local date. [Architecture](ARCHITECTURE.md)
 
 **Complete when** the owner can sign in on the laptop, save a task, sign out, and reopen the same plan. Refreshing Today must reuse that day’s plan. A signed-out session cannot read or change it.
 

@@ -1,6 +1,6 @@
 # Delivery progress
 
-**Current stage:** Planning complete. Implementation has not started.
+**Phase 1 is complete.** The laptop website supports private sign-in, saved daily plans, and task creation.
 
 ## Decisions finalized
 
@@ -13,7 +13,7 @@
 
 | Order | Milestone | Done when | Status |
 | --- | --- | --- | --- |
-| 1 | Website account and saved day | The owner can sign in and reopen the same private plan on the laptop. | Pending |
+| 1 | Website account and saved day | The owner can sign in and reopen the same private plan on the laptop. | Complete |
 | 2 | Website manual planning | The owner can plan a day, log partial progress, and resume it on the laptop. | Pending |
 | 3 | Website routines and Progress | A sample week verifies recurrence, partial outcomes, history, and streaks. | Pending |
 | 4 | Website Gemini planning and recap | Reviewed proposals apply once and provider failures preserve manual planning. | Pending |
@@ -22,6 +22,16 @@
 | 7 | Cross-device verification and v1 release | Both devices agree after concurrent changes, retries, and a full daily workflow. | Pending |
 
 ## Acceptance checks
+
+### Phase 1 verification
+
+- [x] Build the website and pass TypeScript checks.
+- [x] Sign in, add a task, reload, sign out, sign back in, and see the saved task in Chrome.
+- [x] Reject signed-out reads and writes, including requests with a revoked session cookie.
+- [x] Reopen the SQLite file and confirm the same dated plan and tasks. Retry a task submission and confirm it is saved once.
+- [x] Confirm that the planning date changes at midnight in `Asia/Kolkata`.
+
+### Remaining checks
 
 - [ ] Reopening Today or mentioning a saved routine twice creates one task for that day.
 - [ ] Reordering on the laptop preserves a partial completion just saved on the phone.
