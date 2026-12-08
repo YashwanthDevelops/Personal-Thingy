@@ -8,6 +8,7 @@ The laptop workspace pairs a weekly performance snapshot with an editable daily 
 
 ## Project documents
 
-- [Architecture](ARCHITECTURE.md) — scope, data model, sync, and AI boundaries.
-- [Design](DESIGN.md) — website and mobile layouts, visual specifications, and interaction states.
-- [Progress](PROGRESS.md) — delivery milestones and acceptance checks.
+- [Delivery plan](docs/PLAN.md) — complete the laptop website, then build the mobile companion.
+- [Architecture](docs/ARCHITECTURE.md) — scope, data model, sync, and AI boundaries.
+- [Design](docs/DESIGN.md) — website and mobile layouts, visual specifications, and interaction states.
+- [Progress](docs/PROGRESS.md) — milestone status and acceptance checks.
