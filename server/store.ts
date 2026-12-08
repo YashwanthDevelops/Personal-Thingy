@@ -4,6 +4,14 @@ import { dirname } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import type { DailyPlan, Task, TaskDetails } from '../shared/plan.ts'
 import type { PlanChange } from './changes.ts'
+import { routineStore } from './routines.ts'
+import { readProgress } from './progress.ts'
+import type { Routine } from '../shared/routines.ts'
+
+interface Owner {
+  id: string
+  timeZone: string
+}
 
 const ownerId = 'owner'
 export const sessionSeconds = 60 * 60 * 24 * 7
@@ -84,10 +92,32 @@ export function openStore(path: string) {
         PRAGMA user_version = 1;
       `)
     }
+    if (version === 0 || version === 1) {
+      db.exec(`
+        CREATE TABLE routines (
+          id TEXT PRIMARY KEY,
+          owner_id TEXT NOT NULL REFERENCES owner(id),
+          title TEXT NOT NULL COLLATE NOCASE,
+          estimated_minutes INTEGER CHECK (estimated_minutes > 0),
+          target_quantity INTEGER NOT NULL CHECK (target_quantity > 0),
+          optional INTEGER NOT NULL DEFAULT 0 CHECK (optional IN (0, 1)),
+          schedule TEXT NOT NULL DEFAULT 'daily' CHECK (schedule IN ('daily', 'weekdays')),
+          kind TEXT NOT NULL DEFAULT 'task' CHECK (kind IN ('task', 'instagram')),
+          enabled INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0, 1)),
+          UNIQUE (owner_id, title)
+        ) STRICT;
+        ALTER TABLE tasks ADD COLUMN routine_id TEXT REFERENCES routines(id);
+        ALTER TABLE tasks ADD COLUMN routine_step TEXT CHECK (routine_step IN ('record', 'edit'));
+        CREATE UNIQUE INDEX task_per_routine ON tasks(plan_id, routine_id) WHERE routine_id IS NOT NULL;
+        ALTER TABLE daily_plans ADD COLUMN commitment_target INTEGER CHECK (commitment_target > 0);
+        PRAGMA user_version = 2;
+      `)
+    }
   })
 
   const findOwner = db.prepare('SELECT * FROM owner WHERE id = ?')
-  const readTask = db.prepare('SELECT position, revision, target_quantity, completed_quantity, deleted FROM tasks WHERE plan_id = ? AND id = ?')
+  const readTask = db.prepare('SELECT position, revision, target_quantity, completed_quantity, deleted, optional FROM tasks WHERE plan_id = ? AND id = ?')
+  const routines = routineStore(db)
 
   return {
     close: () => db.close(),
@@ -129,21 +159,36 @@ export function openStore(path: string) {
     signOut(token: string) {
       db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(tokenHash(token))
     },
-    today(owner: { id: string; timeZone: string }, now = new Date()): DailyPlan {
+    listRoutines: routines.list,
+    seedRoutines(ownerId: string) {
+      transaction(db, () => routines.seed(ownerId))
+    },
+    saveRoutine(ownerId: string, routine: Routine) {
+      return transaction(db, () => routines.save(ownerId, routine))
+    },
+    progress(owner: Owner, end?: string, now = new Date()) {
+      const today = localDate(owner.timeZone, now)
+      return readProgress(db, owner.id, today, end && end < today ? end : today)
+    },
+    today(owner: Owner, now = new Date()): DailyPlan {
       const date = localDate(owner.timeZone, now)
-      db.prepare('INSERT INTO daily_plans (id, owner_id, local_date) VALUES (?, ?, ?) ON CONFLICT(owner_id, local_date) DO NOTHING')
-        .run(randomUUID(), owner.id, date)
-      const plan = db.prepare(`
-        SELECT id, local_date AS localDate, available_minutes AS availableMinutes, commitment, accepted
-        FROM daily_plans WHERE owner_id = ? AND local_date = ?
-      `).get(owner.id, date) as Omit<DailyPlan, 'tasks' | 'accepted'> & { accepted: number }
-      const tasks = db.prepare(`
-        SELECT id, title, position, estimated_minutes AS estimatedMinutes,
-          target_quantity AS targetQuantity, completed_quantity AS completedQuantity,
-          status, next_step AS nextStep, revision, optional
-        FROM tasks WHERE plan_id = ? AND deleted = 0 ORDER BY position
-      `).all(plan.id) as unknown as (Omit<Task, 'optional'> & { optional: number })[]
-      return { ...plan, accepted: Boolean(plan.accepted), tasks: tasks.map(task => ({ ...task, optional: Boolean(task.optional) })) }
+      return transaction(db, () => {
+        db.prepare('INSERT INTO daily_plans (id, owner_id, local_date) VALUES (?, ?, ?) ON CONFLICT(owner_id, local_date) DO NOTHING')
+          .run(randomUUID(), owner.id, date)
+        const plan = db.prepare(`
+          SELECT id, local_date AS localDate, available_minutes AS availableMinutes, commitment,
+            commitment_target AS commitmentTarget, accepted
+          FROM daily_plans WHERE owner_id = ? AND local_date = ?
+        `).get(owner.id, date) as Omit<DailyPlan, 'tasks' | 'accepted'> & { accepted: number }
+        routines.populate(owner.id, plan.id, date)
+        const tasks = db.prepare(`
+          SELECT id, title, position, estimated_minutes AS estimatedMinutes,
+            target_quantity AS targetQuantity, completed_quantity AS completedQuantity,
+            status, next_step AS nextStep, revision, optional
+          FROM tasks WHERE plan_id = ? AND deleted = 0 ORDER BY position
+        `).all(plan.id) as unknown as (Omit<Task, 'optional'> & { optional: number })[]
+        return { ...plan, accepted: Boolean(plan.accepted), tasks: tasks.map(task => ({ ...task, optional: Boolean(task.optional) })) }
+      })
     },
     addTask(planId: string, taskId: string, task: TaskDetails) {
       db.prepare(`
@@ -165,6 +210,15 @@ export function openStore(path: string) {
         }
         if (change.action === 'accept') {
           db.prepare('UPDATE daily_plans SET accepted = ? WHERE id = ?').run(Number(change.accepted), planId)
+          return
+        }
+        if (change.action === 'commitment') {
+          const goal = change.id ? readTask.get(planId, change.id) : null
+          if (change.id && (!goal || goal.deleted || goal.optional)) return 'Choose an active, required task as your goal.'
+          const current = db.prepare('SELECT commitment FROM daily_plans WHERE id = ?').get(planId)
+          if (change.id === current?.commitment) return
+          db.prepare('UPDATE daily_plans SET commitment = ?, commitment_target = ? WHERE id = ?')
+            .run(change.id, goal?.target_quantity ?? null, planId)
           return
         }
         const task = readTask.get(planId, change.id) as {
@@ -205,6 +259,11 @@ export function openStore(path: string) {
 
         const { title, estimatedMinutes, targetQuantity, nextStep, optional } = change.details
         if (targetQuantity < task.completed_quantity) return 'Reduce the completed count before lowering the target.'
+        const goal = db.prepare('SELECT commitment_target FROM daily_plans WHERE id = ? AND commitment = ?')
+          .get(planId, change.id)?.commitment_target
+        if (typeof goal === 'number' && (optional || targetQuantity < goal)) {
+          return 'Choose a different daily goal before changing this task.'
+        }
         db.prepare(`
           UPDATE tasks SET title = ?, estimated_minutes = ?, target_quantity = ?, next_step = ?,
             optional = ?, status = ?, revision = revision + 1 WHERE id = ?

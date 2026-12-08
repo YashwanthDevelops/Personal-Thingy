@@ -4,43 +4,24 @@ import { createRoot } from 'react-dom/client'
 import type { DailyPlan } from '../shared/plan.ts'
 import { LogOut } from 'lucide-react'
 import { Today } from './today.tsx'
+import { ApiError, formatError, request } from './api.ts'
+import { Progress, useWeeklyProgress, WeeklySnapshot } from './progress.tsx'
+import { Routines } from './routines.tsx'
 import { GlassButton } from './vendor/liquid-glass/glass-button.tsx'
+import { GlassTabs } from './vendor/liquid-glass/glass-tabs.tsx'
 import './styles.css'
 
-async function request(path: string, body?: object) {
-  const response = await fetch(`/api/${path}`, body && {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  })
-  if (!response.ok) {
-    const details = await response.json().catch(() => null)
-    throw new ApiError(details?.error ?? 'Couldn’t reach the planner. Try again.', response.status, details?.plan)
-  }
-  return response
-}
-
-class ApiError extends Error {
-  status: number
-  plan?: DailyPlan
-
-  constructor(message: string, status: number, plan?: DailyPlan) {
-    super(message)
-    this.status = status
-    this.plan = plan
-  }
-}
-
-function formatError(error: unknown) {
-  return error instanceof ApiError ? error.message : 'Couldn’t reach the planner. Try again.'
-}
+const views = [{ value: 'today', label: 'Today' }, { value: 'progress', label: 'Progress' }] as const
 
 function App() {
   const [plan, setPlan] = useState<DailyPlan | null>()
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [view, setView] = useState<'today' | 'progress'>('today')
+  const [routinesOpen, setRoutinesOpen] = useState(false)
   const activeRequest = useRef(false)
+  const weeklyProgress = useWeeklyProgress(plan)
 
   async function loadToday() {
     try {
@@ -93,6 +74,8 @@ function App() {
     void run(async () => {
       await request('sign-out', {})
       setPlan(null)
+      setView('today')
+      setRoutinesOpen(false)
     })
   }
 
@@ -107,6 +90,8 @@ function App() {
     <>
       <header className="topbar">
         <span className="brand"><span className="brand-mark" aria-hidden="true">✓</span> Personal Thingy</span>
+        {plan && <GlassTabs aria-label="Planner view" options={views} value={view} onValueChange={setView}
+          className="planner-tabs" highlightClassName="planner-highlight" />}
         {plan && <GlassButton className="surface-control" icon={<LogOut />} iconPosition="start"
           tempo="quick" disabled={busy} onClick={signOut}>Sign out</GlassButton>}
       </header>
@@ -133,7 +118,15 @@ function App() {
           </details>
         </main>
       ) : (
-        <Today plan={plan} busy={busy} error={error} clearError={() => setError('')} save={save} />
+        <>
+          <div hidden={view !== 'today'}>
+            <Today plan={plan} busy={busy} error={error} clearError={() => setError('')} save={save}
+              openRoutines={() => setRoutinesOpen(true)}
+              snapshot={<WeeklySnapshot report={weeklyProgress} open={() => setView('progress')} />} />
+          </div>
+          {view === 'progress' && <Progress plan={plan} current={weeklyProgress} />}
+          {routinesOpen && <Routines close={() => setRoutinesOpen(false)} updatePlan={setPlan} />}
+        </>
       )}
     </>
   )

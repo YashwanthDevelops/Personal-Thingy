@@ -1,6 +1,6 @@
 # Delivery progress
 
-**Phase 2 is complete.** The laptop website supports a saved daily plan, a time budget, manual task editing, and partial progress.
+**Phase 3 is complete.** The laptop website supports routines, a daily goal, a seven-day snapshot, and browsable progress history.
 
 ## Decisions finalized
 
@@ -15,7 +15,7 @@
 | --- | --- | --- | --- |
 | 1 | Website account and saved day | The owner can sign in and reopen the same private plan on the laptop. | Complete |
 | 2 | Website manual planning | The owner can plan a day, log partial progress, and resume it on the laptop. | Complete |
-| 3 | Website routines and Progress | A sample week verifies recurrence, partial outcomes, history, and streaks. | Pending |
+| 3 | Website routines and Progress | A sample week verifies recurrence, partial outcomes, history, and streaks. | Complete |
 | 4 | Website Gemini planning and recap | Reviewed proposals apply once and provider failures preserve manual planning. | Pending |
 | 5 | Website release | The deployed daily workflow passes the laptop completion check in the delivery plan. | Pending |
 | 6 | Mobile Today | After the website release, the installed companion supports manual task updates on the target phone. | Pending |
@@ -39,14 +39,19 @@
 - [x] Recover a failed save without retyping the task. Reject a stale progress edit and return the current plan.
 - [x] Upgrade a Phase 1 database and preserve saved task IDs. Verify Chrome in light and dark modes and with reduced motion.
 
+### Phase 3 verification
+
+- [x] Generate one task per eligible routine per date, preserve an existing same-name task, and keep a deleted occurrence from reappearing.
+- [x] Verify separate X and LinkedIn tasks, separate project tasks, optional research, and the completion-driven Instagram sequence.
+- [x] Verify a sample week with missed and partial days, historical targets after a routine change, and streaks from saved goals.
+- [x] Select a chart day to see task outcomes and move between seven-day windows.
+
 ### Remaining checks
 
 - [ ] Reopening Today or mentioning a saved routine twice creates one task for that day.
 - [ ] Reordering on the laptop preserves a partial completion just saved on the phone.
 - [ ] A retried **+1** or confirmed recap applies once. Conflicting edits surface the latest value.
 - [ ] “Solved one today” preserves an existing 1/2. “Solved one more” proposes 2/2.
-- [ ] Skipping a recording day keeps recording as the next Instagram step. X and LinkedIn can be checked off independently.
-- [ ] Changing a routine target preserves historical quantities and streaks.
 - [ ] Verify deletion, undo, and recovery from failed or stale saves on the target phone.
 - [ ] The last mobile row stays reachable above the add button.
 

@@ -50,6 +50,8 @@ Place the glass **Today / Progress** switch in the top bar. Use a wide planning 
 
 Show one seven-day chart with selectable days, a streak, and weekly consistency. Selecting a day reveals the underlying outcomes, including partial progress. Keep the date, value, and selected state readable by keyboard and in text. On a new account, display a neutral empty state explaining that completed work will appear here.
 
+The chart shows completed task counts and keeps each day selectable, including days with zero completed tasks. The outcomes panel shows the selected day’s goal and task counts. Arrow controls move between seven-day windows. On Today, the sidebar shows the latest goal days, current streak, and a goal selector for required tasks. The Routines dialog edits the schedule and defaults used to create future tasks.
+
 ### Repository component choices
 
 Use **GlassTabs** for view switching, **GlassActionButton** for the prominent Gemini action, and **GlassDropdownMenu** for occasional row actions. Keep the writing surface, chart, and task rows plain. Reordering is available by keyboard through **Move up** and **Move down**. [Tabs](https://liquidglass.onemorethink.dev/docs/tabs) · [Action button](https://liquidglass.onemorethink.dev/docs/action-button) · [Dropdown menu](https://liquidglass.onemorethink.dev/docs/dropdown-menu)

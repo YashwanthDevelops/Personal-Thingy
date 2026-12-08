@@ -19,6 +19,7 @@ export interface DailyPlan {
   localDate: string
   availableMinutes: number | null
   commitment: string | null
+  commitmentTarget: number | null
   accepted: boolean
   tasks: Task[]
 }

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import type { FormEvent } from 'react'
-import { ArrowDown, ArrowUp, Check, Clock3, Ellipsis, Minus, Pencil, Plus, Trash2, Undo2 } from 'lucide-react'
+import type { FormEvent, ReactNode } from 'react'
+import { ArrowDown, ArrowUp, Check, Clock3, Ellipsis, Minus, Pencil, Plus, Repeat2, Trash2, Undo2 } from 'lucide-react'
 import { minutesLimit, planTime } from '../shared/plan.ts'
 import type { DailyPlan, Task, TaskDetails } from '../shared/plan.ts'
 import type { PlanChange } from '../server/changes.ts'
@@ -16,9 +16,11 @@ interface TodayProps {
   error: string
   clearError: () => void
   save: (path: string, body: object) => Promise<boolean>
+  openRoutines: () => void
+  snapshot: ReactNode
 }
 
-export function Today({ plan, busy, error, clearError, save }: TodayProps) {
+export function Today({ plan, busy, error, clearError, save, openRoutines, snapshot }: TodayProps) {
   const [budgetInput, setBudgetInput] = useState<string>()
   const [editor, setEditor] = useState<{ mode: 'new' | 'edit'; id: string }>()
   const [deleted, setDeleted] = useState<Task>()
@@ -33,6 +35,8 @@ export function Today({ plan, busy, error, clearError, save }: TodayProps) {
     ?? tasks.find(task => task.status === 'pending')
   const edited = tasks.find(task => task.id === editor?.id)
   const availability = budgetInput ?? String(availableMinutes ?? '')
+  const required = tasks.filter(task => !task.optional)
+  const goal = required.find(task => task.id === plan.commitment)
 
   useEffect(() => {
     if (openedPlan.current === plan.id) return
@@ -105,8 +109,12 @@ export function Today({ plan, busy, error, clearError, save }: TodayProps) {
               <h2 id="tasks-heading">Tasks</h2>
               <p className="metadata">{completed} of {tasks.length} complete</p>
             </div>
-            <GlassButton material="tinted" className="primary-glass" icon={<Plus />} iconPosition="start" tempo="quick"
-              disabled={busy} onClick={() => openEditor()}>Add task</GlassButton>
+            <div className="task-actions">
+              <GlassButton className="surface-control" icon={<Repeat2 />} iconPosition="start" tempo="quick"
+                disabled={busy} onClick={openRoutines}>Routines</GlassButton>
+              <GlassButton material="tinted" className="primary-glass" icon={<Plus />} iconPosition="start" tempo="quick"
+                disabled={busy} onClick={() => openEditor()}>Add task</GlassButton>
+            </div>
           </div>
           <div className="surface task-panel">
             {tasks.length === 0 ? <p className="empty">Add a task to start planning your day.</p> : (
@@ -165,7 +173,20 @@ export function Today({ plan, busy, error, clearError, save }: TodayProps) {
           </div>}
           <p className="screen-reader" role="status">{notice}</p>
         </section>
-        <aside className="surface budget" aria-labelledby="budget-heading">
+        <aside className="today-side" aria-label="Daily planning summary">
+          {snapshot}
+          {required.length > 0 && <section className="surface goal-card" aria-labelledby="goal-heading">
+            <h2 id="goal-heading">Daily goal</h2>
+            <select aria-label="Daily goal" value={goal?.id ?? ''} disabled={busy}
+              onChange={event => void change({ action: 'commitment', id: event.target.value || null }, 'Daily goal saved.')}>
+              <option value="">Choose a task</option>
+              {required.map(task => <option value={task.id} key={task.id}>{task.title}</option>)}
+            </select>
+            <p className="metadata">{goal && plan.commitmentTarget !== null
+              ? `${goal.completedQuantity}/${plan.commitmentTarget} toward today’s goal`
+              : 'Complete your goal to count the day toward your streak.'}</p>
+          </section>}
+          <section className="surface budget" aria-labelledby="budget-heading">
           <h2 id="budget-heading">Time budget</h2>
           <form onSubmit={event => void saveAvailability(event)} className="budget-form">
             <label htmlFor="available-minutes">Available time (min)</label>
@@ -196,6 +217,7 @@ export function Today({ plan, busy, error, clearError, save }: TodayProps) {
               {accepted ? 'Reopen plan' : 'Accept plan'}
             </GlassButton>
           </div>
+          </section>
         </aside>
       </div>
       {editor && <TaskEditor key={editor.id} mode={editor.mode} task={edited} busy={busy} close={closeEditor}

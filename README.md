@@ -1,6 +1,6 @@
 # Personal Thingy
 
-A private daily planner for budgeting your time and tracking what you finish. The laptop workspace supports task estimates, optional work, and partial completion.
+A private daily planner for budgeting your time and tracking what you finish. Set recurring tasks, log partial progress, and review your week.
 
 ## Run locally
 

@@ -150,6 +150,11 @@ test('a Phase 1 database keeps its saved task during migration', async () => {
     seed.close()
     const legacy = new DatabaseSync(file)
     legacy.exec(`
+      DROP INDEX task_per_routine;
+      ALTER TABLE tasks DROP COLUMN routine_step;
+      ALTER TABLE tasks DROP COLUMN routine_id;
+      ALTER TABLE daily_plans DROP COLUMN commitment_target;
+      DROP TABLE routines;
       ALTER TABLE daily_plans DROP COLUMN accepted;
       ALTER TABLE tasks DROP COLUMN optional;
       ALTER TABLE tasks DROP COLUMN deleted;

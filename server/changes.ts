@@ -23,6 +23,7 @@ export const taskCreation = taskDetails.extend({
 export const changeSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('availability'), minutes: z.int().min(0).max(minutesLimit).nullable() }),
   z.object({ action: z.literal('accept'), accepted: z.boolean() }),
+  z.object({ action: z.literal('commitment'), id: uuid.nullable() }),
   z.object({ action: z.literal('details'), id: uuid, revision, details: taskDetails }),
   z.object({ action: z.literal('progress'), id: uuid, revision, amount: z.int().min(0).max(quantityLimit) }),
   z.object({ action: z.literal('move'), id: uuid, neighborId: uuid, direction: z.enum(['up', 'down']) }),
@@ -31,3 +32,12 @@ export const changeSchema = z.discriminatedUnion('action', [
 ])
 
 export type PlanChange = z.infer<typeof changeSchema>
+
+export const routineSchema = taskDetails.omit({ nextStep: true }).extend({
+  id: uuid,
+  schedule: z.enum(['daily', 'weekdays']),
+  kind: z.enum(['task', 'instagram']),
+  enabled: z.boolean(),
+}).refine(routine => routine.kind !== 'instagram' || routine.targetQuantity === 1, {
+  message: 'Instagram has one step per day.',
+})

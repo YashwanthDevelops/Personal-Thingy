@@ -28,6 +28,13 @@ Today saves the time budget and acceptance state separately from tasks. The serv
 
 An in-place SQLite migration preserves the Phase 1 database. It adds plan acceptance, optional tasks, and a deletion flag. Undo clears the deletion flag, preserving the original task ID, count, and notes.
 
+## Phase 3 implementation
+
+- Daily and weekday routines generate tasks when Today opens. Each task keeps a stable routine ID and a snapshot of its title, target, estimate, and optional status. Reopening the same date reuses these records, including any occurrence deleted that day.
+- The starter list can adopt an existing same-name task for the current day while preserving its values. Instagram uses the last completed step on an earlier date to decide whether to record or edit.
+- The owner selects a required task as the daily goal. The plan stores its task ID and the target at selection. Today and Progress calculate their weekly figures from saved task records. An unfinished today can still extend yesterday’s streak, and a missed prior date ends it. Optional work contributes to task totals.
+- Time zone comes from the owner profile. History navigation reads saved plans for seven-date windows, and viewing history leaves daily records untouched.
+
 ## Records and invariants
 
 | Record | Fields or behavior to preserve |

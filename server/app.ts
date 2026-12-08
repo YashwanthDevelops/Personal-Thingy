@@ -1,7 +1,8 @@
 import express from 'express'
+import { z } from 'zod'
 import type { Request } from 'express'
 import { join } from 'node:path'
-import { changeSchema, taskCreation, uuid } from './changes.ts'
+import { changeSchema, routineSchema, taskCreation, uuid } from './changes.ts'
 import { sessionSeconds } from './store.ts'
 import type { openStore } from './store.ts'
 
@@ -78,6 +79,40 @@ export function createApp(store: ReturnType<typeof openStore>, options: { origin
 
   api.get('/today', (_req, res) => {
     res.json(store.today(res.locals.owner))
+  })
+
+  api.get('/progress', (req, res) => {
+    const end = z.iso.date().refine(date => date >= '0001-01-07').optional().safeParse(req.query.end)
+    if (!end.success) {
+      res.status(400).json({ error: 'Choose a valid week.' })
+      return
+    }
+    res.json(store.progress(res.locals.owner, end.data))
+  })
+
+  api.get('/routines', (_req, res) => {
+    res.json(store.listRoutines(res.locals.owner.id))
+  })
+
+  api.post('/routines/starter', (_req, res) => {
+    const owner = res.locals.owner
+    store.seedRoutines(owner.id)
+    res.json({ routines: store.listRoutines(owner.id), plan: store.today(owner) })
+  })
+
+  api.post('/routines/save', (req, res) => {
+    const routine = routineSchema.safeParse(req.body)
+    if (!routine.success) {
+      res.status(400).json({ error: 'Check the routine name, estimate, and target.' })
+      return
+    }
+    const owner = res.locals.owner
+    const error = store.saveRoutine(owner.id, routine.data)
+    if (error) {
+      res.status(409).json({ error })
+      return
+    }
+    res.json({ routines: store.listRoutines(owner.id), plan: store.today(owner) })
   })
 
   api.post('/today/tasks', (req, res) => {
