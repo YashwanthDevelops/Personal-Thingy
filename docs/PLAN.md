@@ -26,7 +26,7 @@ Generate daily tasks from saved routines. Support separate X and LinkedIn outcom
 
 Check provider eligibility, data terms, and project quota for the intended configuration. Add a server-side adapter for morning notes and evening recaps. Match suggestions to saved task IDs, show the proposed changes, and apply a confirmed proposal once. Keep task editing available when AI is disabled or unavailable.
 
-**Complete when** a morning note mentioning an existing routine produces one task, and a confirmed recap distinguishes “one today” from “one more.” Verify that an unavailable provider preserves the note and a repeated confirmation leaves counts accurate. Record which provider configuration was tested and any availability limitation.
+**Complete when** a morning note produces a reviewed proposal without duplicate tasks, and a confirmed recap distinguishes “one today” from “one more.” Verify that an unavailable provider preserves the note and a repeated confirmation leaves counts accurate. Record which provider configuration was tested and any availability limitation. Gemini remains disabled until its terms are confirmed for this personal-use app; manual planning is available throughout.
 
 ### Phase 5 — Website release and completion check
 

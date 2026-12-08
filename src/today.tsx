@@ -5,6 +5,8 @@ import { minutesLimit, planTime } from '../shared/plan.ts'
 import type { DailyPlan, Task, TaskDetails } from '../shared/plan.ts'
 import type { PlanChange } from '../server/changes.ts'
 import { TaskEditor } from './task-editor.tsx'
+import { Assistant } from './assistant.tsx'
+import type { PlannerProposal } from '../shared/proposals.ts'
 import { GlassButton } from './vendor/liquid-glass/glass-button.tsx'
 import { GlassDropdownMenu, GlassDropdownMenuContent, GlassDropdownMenuItem, GlassDropdownMenuSeparator, GlassDropdownMenuTrigger } from './vendor/liquid-glass/glass-dropdown-menu.tsx'
 
@@ -18,9 +20,11 @@ interface TodayProps {
   save: (path: string, body: object) => Promise<boolean>
   openRoutines: () => void
   snapshot: ReactNode
+  propose: (mode: 'morning' | 'recap', note: string) => Promise<PlannerProposal | undefined>
+  confirmProposal: (id: string) => Promise<boolean>
 }
 
-export function Today({ plan, busy, error, clearError, save, openRoutines, snapshot }: TodayProps) {
+export function Today({ plan, busy, error, clearError, save, openRoutines, snapshot, propose, confirmProposal }: TodayProps) {
   const [budgetInput, setBudgetInput] = useState<string>()
   const [editor, setEditor] = useState<{ mode: 'new' | 'edit'; id: string }>()
   const [deleted, setDeleted] = useState<Task>()
@@ -220,6 +224,7 @@ export function Today({ plan, busy, error, clearError, save, openRoutines, snaps
           </section>
         </aside>
       </div>
+      <Assistant plan={plan} propose={propose} confirm={confirmProposal} />
       {editor && <TaskEditor key={editor.id} mode={editor.mode} task={edited} busy={busy} close={closeEditor}
         error={error || (editor.mode === 'edit' && !edited ? 'This task is no longer available.' : '')} submit={details => void saveTask(details)} />}
     </main>

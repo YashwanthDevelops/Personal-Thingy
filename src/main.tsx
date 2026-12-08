@@ -2,6 +2,7 @@ import { StrictMode, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { DailyPlan } from '../shared/plan.ts'
+import type { PlannerProposal } from '../shared/proposals.ts'
 import { LogOut } from 'lucide-react'
 import { Today } from './today.tsx'
 import { ApiError, formatError, request } from './api.ts'
@@ -86,6 +87,27 @@ function App() {
     })
   }
 
+  async function propose(mode: 'morning' | 'recap', note: string) {
+    if (!plan) return undefined
+    let proposal: PlannerProposal | undefined
+    const ok = await run(async () => {
+      const response = await request('ai/propose', { planId: plan.id, mode, note })
+      proposal = await response.json() as PlannerProposal
+    })
+    return ok ? proposal : undefined
+  }
+
+  async function confirmProposal(proposalId: string) {
+    if (!plan) return false
+    let confirmed = false
+    return run(async () => {
+      const response = await request('ai/confirm', { planId: plan.id, proposalId })
+      const result = await response.json() as { plan: DailyPlan; replayed: boolean }
+      setPlan(result.plan)
+      confirmed = true
+    }).then(ok => ok && confirmed)
+  }
+
   return (
     <>
       <header className="topbar">
@@ -122,7 +144,8 @@ function App() {
           <div hidden={view !== 'today'}>
             <Today plan={plan} busy={busy} error={error} clearError={() => setError('')} save={save}
               openRoutines={() => setRoutinesOpen(true)}
-              snapshot={<WeeklySnapshot report={weeklyProgress} open={() => setView('progress')} />} />
+              snapshot={<WeeklySnapshot report={weeklyProgress} open={() => setView('progress')} />}
+              propose={propose} confirmProposal={confirmProposal} />
           </div>
           {view === 'progress' && <Progress plan={plan} current={weeklyProgress} />}
           {routinesOpen && <Routines close={() => setRoutinesOpen(false)} updatePlan={setPlan} />}

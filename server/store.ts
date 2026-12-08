@@ -2,11 +2,13 @@ import { createHash, randomBytes, randomUUID, scryptSync, timingSafeEqual } from
 import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import { sameTaskTitle } from '../shared/plan.ts'
 import type { DailyPlan, Task, TaskDetails } from '../shared/plan.ts'
 import type { PlanChange } from './changes.ts'
 import { routineStore } from './routines.ts'
 import { readProgress } from './progress.ts'
 import type { Routine } from '../shared/routines.ts'
+import type { PlannerProposal } from '../shared/proposals.ts'
 
 interface Owner {
   id: string
@@ -113,6 +115,25 @@ export function openStore(path: string) {
         PRAGMA user_version = 2;
       `)
     }
+    if (version === 0 || version === 1 || version === 2) {
+      db.exec(`
+        CREATE TABLE ai_proposals (
+          id TEXT PRIMARY KEY,
+          owner_id TEXT NOT NULL REFERENCES owner(id),
+          plan_id TEXT NOT NULL REFERENCES daily_plans(id),
+          proposal_json TEXT NOT NULL,
+          created_at INTEGER NOT NULL
+        ) STRICT;
+        CREATE TABLE ai_proposal_receipts (
+          owner_id TEXT NOT NULL REFERENCES owner(id),
+          proposal_id TEXT NOT NULL,
+          plan_id TEXT NOT NULL REFERENCES daily_plans(id),
+          created_at INTEGER NOT NULL,
+          PRIMARY KEY (owner_id, proposal_id)
+        ) STRICT;
+        PRAGMA user_version = 3;
+      `)
+    }
   })
 
   const findOwner = db.prepare('SELECT * FROM owner WHERE id = ?')
@@ -165,6 +186,63 @@ export function openStore(path: string) {
     },
     saveRoutine(ownerId: string, routine: Routine) {
       return transaction(db, () => routines.save(ownerId, routine))
+    },
+    saveProposal(ownerId: string, planId: string, proposal: PlannerProposal) {
+      const serialized = JSON.stringify(proposal)
+      transaction(db, () => {
+        db.prepare('DELETE FROM ai_proposals WHERE created_at < ?').run(Date.now() - 24 * 60 * 60 * 1000)
+        db.prepare('INSERT INTO ai_proposals (id, owner_id, plan_id, proposal_json, created_at) VALUES (?, ?, ?, ?, ?)')
+          .run(proposal.id, ownerId, planId, serialized, Date.now())
+      })
+    },
+    confirmProposal(ownerId: string, planId: string, proposalId: string) {
+      return transaction(db, () => {
+        const existing = db.prepare('SELECT 1 FROM ai_proposal_receipts WHERE owner_id = ? AND proposal_id = ?')
+          .get(ownerId, proposalId)
+        if (existing) return { error: undefined, replayed: true }
+        const row = db.prepare(`
+          SELECT proposal_json AS proposalJson FROM ai_proposals
+          WHERE id = ? AND owner_id = ? AND plan_id = ? AND created_at > ?
+        `).get(proposalId, ownerId, planId, Date.now() - 24 * 60 * 60 * 1000) as { proposalJson: string } | undefined
+        if (!row) return { error: 'This proposal expired. Generate a fresh review.', replayed: false }
+        const proposal = JSON.parse(row.proposalJson) as PlannerProposal
+        for (const progress of proposal.progress) {
+          const task = db.prepare('SELECT revision, target_quantity, deleted FROM tasks WHERE id = ? AND plan_id = ?')
+            .get(progress.taskId, planId) as { revision: number; target_quantity: number; deleted: number } | undefined
+          if (!task || task.deleted || task.revision !== progress.revision || progress.completedQuantity > task.target_quantity) {
+            return { error: 'A task changed after this review. Refresh Today and generate a new recap.', replayed: false }
+          }
+        }
+        for (const task of proposal.tasks) {
+          const titles = db.prepare('SELECT title FROM tasks WHERE plan_id = ? AND deleted = 0').all(planId) as { title: string }[]
+          if (titles.some(existingTask => sameTaskTitle(existingTask.title, task.title))) {
+            return { error: 'A suggested task is already on Today. Generate a fresh review.', replayed: false }
+          }
+        }
+        const nextPosition = db.prepare('SELECT COALESCE(MAX(position), 0) AS position FROM tasks WHERE plan_id = ?')
+        const insertTask = db.prepare(`
+          INSERT INTO tasks (id, plan_id, title, estimated_minutes, target_quantity, next_step, optional, position)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        `)
+        let position = Number((nextPosition.get(planId) as { position: number }).position)
+        for (const task of proposal.tasks) {
+          position += 1
+          insertTask.run(task.taskId, planId, task.title, task.estimatedMinutes, task.targetQuantity, task.nextStep, Number(task.optional), position)
+        }
+        const updateProgress = db.prepare(`
+          UPDATE tasks SET completed_quantity = ?, status = ?, revision = revision + 1
+          WHERE id = ? AND plan_id = ?
+        `)
+        for (const progress of proposal.progress) {
+          updateProgress.run(progress.completedQuantity, progress.completedQuantity === Number(
+            (db.prepare('SELECT target_quantity FROM tasks WHERE id = ?').get(progress.taskId) as { target_quantity: number }).target_quantity,
+          ) ? 'done' : 'pending', progress.taskId, planId)
+        }
+        db.prepare('INSERT INTO ai_proposal_receipts (owner_id, proposal_id, plan_id, created_at) VALUES (?, ?, ?, ?)')
+          .run(ownerId, proposalId, planId, Date.now())
+        db.prepare('DELETE FROM ai_proposals WHERE id = ?').run(proposalId)
+        return { error: undefined, replayed: false }
+      })
     },
     progress(owner: Owner, end?: string, now = new Date()) {
       const today = localDate(owner.timeZone, now)

@@ -3,6 +3,7 @@ import { z } from 'zod'
 import type { Request } from 'express'
 import { join } from 'node:path'
 import { changeSchema, routineSchema, taskCreation, uuid } from './changes.ts'
+import { propose } from './ai.ts'
 import { sessionSeconds } from './store.ts'
 import type { openStore } from './store.ts'
 
@@ -92,6 +93,54 @@ export function createApp(store: ReturnType<typeof openStore>, options: { origin
 
   api.get('/routines', (_req, res) => {
     res.json(store.listRoutines(res.locals.owner.id))
+  })
+
+  api.get('/ai/status', (_req, res) => {
+    res.json({ enabled: process.env.GEMINI_ENABLED === 'true' && Boolean(process.env.GEMINI_API_KEY) })
+  })
+
+  api.post('/ai/propose', async (req, res) => {
+    const input = z.object({ planId: uuid, mode: z.enum(['morning', 'recap']), note: z.string().trim().min(1).max(3000) })
+      .safeParse(req.body)
+    if (!input.success) {
+      res.status(400).json({ error: 'Add a note of up to 3,000 characters and try again.' })
+      return
+    }
+    const owner = res.locals.owner
+    const plan = store.today(owner)
+    if (plan.id !== input.data.planId) {
+      res.status(409).json({ error: 'Today changed. Refresh the plan and try again.', plan })
+      return
+    }
+    try {
+      const proposal = await propose(input.data.mode, input.data.note, plan)
+      store.saveProposal(owner.id, plan.id, proposal)
+      res.json(proposal)
+    } catch (error) {
+      const failure = error as { status?: number; message?: string }
+      const status = [429, 502, 503].includes(failure.status ?? 0) ? failure.status! : 503
+      res.status(status).json({ error: failure.message ?? 'The assistant is unavailable. Your note is still here; continue manually.' })
+    }
+  })
+
+  api.post('/ai/confirm', (req, res) => {
+    const input = z.object({ planId: uuid, proposalId: uuid }).safeParse(req.body)
+    if (!input.success) {
+      res.status(400).json({ error: 'Refresh the plan and review the proposal again.' })
+      return
+    }
+    const owner = res.locals.owner
+    const plan = store.today(owner)
+    if (plan.id !== input.data.planId) {
+      res.status(409).json({ error: 'Today changed. Refresh the plan and review again.', plan })
+      return
+    }
+    const result = store.confirmProposal(owner.id, plan.id, input.data.proposalId)
+    if (result.error) {
+      res.status(409).json({ error: result.error, plan })
+      return
+    }
+    res.json({ plan: store.today(owner), replayed: result.replayed })
   })
 
   api.post('/routines/starter', (_req, res) => {

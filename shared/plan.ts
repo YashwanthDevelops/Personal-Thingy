@@ -40,3 +40,17 @@ export function planTime(tasks: Task[]) {
   }
   return { planned, optional, unestimated }
 }
+
+const genericTaskWords = new Set(['a', 'an', 'and', 'do', 'for', 'finish', 'on', 'practice', 'the', 'to', 'work'])
+
+export function sameTaskTitle(left: string, right: string) {
+  const words = (value: string) => value.toLocaleLowerCase().match(/[\p{L}\p{N}]+/gu)
+    ?.filter(word => !genericTaskWords.has(word)) ?? []
+  const first = new Set(words(left))
+  const second = new Set(words(right))
+  if (first.size === 0 || second.size === 0) return false
+  let overlap = 0
+  for (const word of first) if (second.has(word)) overlap += 1
+  const shorter = Math.min(first.size, second.size)
+  return shorter === 1 ? overlap === 1 && first.size === second.size : overlap / shorter >= 0.66
+}

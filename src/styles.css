@@ -163,6 +163,23 @@ svg { flex: none; }
 .error { color: var(--error); }
 .message { margin-bottom: 16px; }
 
+.assistant-card { display: grid; gap: 14px; margin-top: 24px; padding: 20px; }
+.assistant-heading { display: flex; align-items: center; gap: 12px; }
+.assistant-heading p { margin-top: 2px; }
+.assistant-icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 11px; background: var(--accent-wash); color: var(--accent); }
+.assistant-mode { display: inline-flex; justify-self: start; gap: 3px; padding: 3px; border: 1px solid var(--line); border-radius: 11px; background: var(--subtle); }
+.assistant-mode button { min-height: 34px; padding: 0 12px; border-radius: 8px; background: transparent; color: var(--muted); font: inherit; font-size: 14px; }
+.assistant-mode button[aria-pressed="true"] { background: var(--panel); color: var(--ink); box-shadow: 0 1px 3px #10152818; }
+.assistant-card textarea { min-height: 92px; resize: vertical; line-height: 1.5; }
+.assistant-privacy { max-width: 78ch; }
+.proposal-preview { display: grid; gap: 14px; padding-top: 16px; border-top: 1px solid var(--line); }
+.proposal-preview h3 { font-size: 17px; line-height: 24px; font-weight: 600; }
+.proposal-preview ul { margin: 6px 0 0; padding-inline-start: 20px; }
+.proposal-preview li { padding-block: 3px; line-height: 1.45; }
+.proposal-preview li span { color: var(--muted); }
+.proposal-questions { color: var(--error); }
+.proposal-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding-top: 10px; }
+
 label { font-size: 14px; font-weight: 600; }
 input:not([type="checkbox"]), textarea {
   width: 100%;

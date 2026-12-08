@@ -20,4 +20,6 @@ If you lose the password, run `npm run reset-password` from the project folder.
 
 `npm test` runs the planner tests. `npm run build` checks and builds the website.
 
+Gemini assistance is optional and disabled by default. See [Phase 4 notes](docs/PROGRESS.md#phase-4-implementation) before configuring a provider key.
+
 [Roadmap](docs/PLAN.md) · [Architecture](docs/ARCHITECTURE.md) · [Design](docs/DESIGN.md) · [Progress](docs/PROGRESS.md)

@@ -1,6 +1,6 @@
 # Delivery progress
 
-**Phase 3 is complete.** The laptop website supports routines, a daily goal, a seven-day snapshot, and browsable progress history.
+**Phase 4 is implemented.** The laptop website now has morning-plan and evening-recap proposal flows. Gemini is disabled by default pending confirmation that its current terms allow this personal-use scenario; all manual planning stays available.
 
 ## Decisions finalized
 
@@ -16,7 +16,7 @@
 | 1 | Website account and saved day | The owner can sign in and reopen the same private plan on the laptop. | Complete |
 | 2 | Website manual planning | The owner can plan a day, log partial progress, and resume it on the laptop. | Complete |
 | 3 | Website routines and Progress | A sample week verifies recurrence, partial outcomes, history, and streaks. | Complete |
-| 4 | Website Gemini planning and recap | Reviewed proposals apply once and provider failures preserve manual planning. | Pending |
+| 4 | Website Gemini planning and recap | Reviewed proposals apply once and provider failures preserve manual planning. | Implemented; provider eligibility and live call pending |
 | 5 | Website release | The deployed daily workflow passes the laptop completion check in the delivery plan. | Pending |
 | 6 | Mobile Today | After the website release, the installed companion supports manual task updates on the target phone. | Pending |
 | 7 | Cross-device verification and v1 release | Both devices agree after concurrent changes, retries, and a full daily workflow. | Pending |
@@ -45,6 +45,18 @@
 - [x] Verify separate X and LinkedIn tasks, separate project tasks, optional research, and the completion-driven Instagram sequence.
 - [x] Verify a sample week with missed and partial days, historical targets after a routine change, and streaks from saved goals.
 - [x] Select a chart day to see task outcomes and move between seven-day windows.
+
+### Phase 4 implementation
+
+- [x] Add morning-note and evening-recap flows with structured, review-before-apply proposals.
+- [x] Match existing task names and filter duplicate proposals.
+- [x] Normalize “one today” to at least one completed and “one more” to one additional completion.
+- [x] Store proposals briefly, reject stale task revisions, apply changes in one transaction, and record idempotent confirmations.
+- [x] Keep notes in the editor when the provider is unavailable. Keep the Gemini API key server-side and manual planning independent of AI.
+- [x] Default `GEMINI_ENABLED` to false. Current Google terms say Gemini API use is for professional or business development, not consumer use; whether this private planner qualifies is unresolved. Free-tier requests may be used to improve Google products.
+- [ ] Configure and verify a real Gemini project, key, model availability, and project quota after confirming provider eligibility. No key or quota was available for this build.
+
+The source compiled and the production website built successfully with `npm run build`. Live Gemini behavior has not been exercised.
 
 ### Remaining checks
 
