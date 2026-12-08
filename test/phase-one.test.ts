@@ -4,6 +4,7 @@ import { mkdtemp, rm, rmdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { once } from 'node:events'
+import { DatabaseSync } from 'node:sqlite'
 import { test } from 'node:test'
 import { createApp } from '../server/app.ts'
 import { localDate, openStore } from '../server/store.ts'
@@ -79,9 +80,83 @@ test('a private plan survives refresh, sign-out, and a database reopen', async t
   } finally {
     reopened.close()
   }
+
+  await t.test('manual operations preserve independent edits and recover a deleted task', async () => {
+    const session = await signIn()
+    async function change(body: object, status = 200) {
+      const result = await post('today/change', { ...body, planId: day.id }, session)
+      assert.equal(result.status, status)
+      const output = await result.json()
+      return (status === 200 ? output : output.plan) as DailyPlan
+    }
+
+    const secondId = randomUUID()
+    const second = { planId: day.id, taskId: secondId, title: 'LeetCode', estimatedMinutes: 50, targetQuantity: 2, optional: true, nextStep: 'Resume the array problem' }
+    assert.equal((await post('today/tasks', second, session)).status, 201)
+    const edited = await change({ action: 'details', id: taskId, revision: 1, details: {
+      title: input.title, estimatedMinutes: 50, targetQuantity: 1, optional: false, nextStep: null,
+    } })
+    assert.equal(edited.tasks[0].estimatedMinutes, 50)
+    const budget = await change({ action: 'availability', minutes: 90 })
+    assert.equal(budget.availableMinutes, 90)
+    const progress = { action: 'progress', id: secondId, revision: 1, amount: 1 }
+    await change(progress)
+    await change(progress)
+    const moved = await change({ action: 'move', id: secondId, neighborId: taskId, direction: 'up' })
+    assert.deepEqual(moved.tasks.map(task => [task.id, task.completedQuantity]), [[secondId, 1], [taskId, 0]])
+    assert.equal(moved.tasks[0].nextStep, second.nextStep)
+    assert.equal(moved.tasks[0].optional, true)
+    const stale = await change({ ...progress, amount: 2 }, 409)
+    assert.equal(stale.tasks[0].completedQuantity, 1)
+    const deleted = await change({ action: 'delete', id: secondId, revision: 2 })
+    assert.equal(deleted.tasks.length, 1)
+    const restored = await change({ action: 'restore', id: secondId, revision: 3 })
+    assert.equal(restored.tasks[0].id, secondId)
+    assert.equal(restored.tasks[0].completedQuantity, 1)
+    await change({ action: 'accept', accepted: true })
+    assert.equal((await (await getToday(session)).json()).accepted, true)
+  })
 })
 
 test('the local day rolls over at midnight in the planning time zone', () => {
   assert.equal(localDate('Asia/Kolkata', new Date('2026-12-09T18:29:59Z')), '2026-12-09')
   assert.equal(localDate('Asia/Kolkata', new Date('2026-12-09T18:30:00Z')), '2026-12-10')
+})
+
+test('a Phase 1 database keeps its saved task during migration', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'personal-thingy-migration-'))
+  const file = join(directory, 'test.sqlite')
+  const owner = { id: 'owner', timeZone: 'Asia/Kolkata' }
+  const now = new Date('2026-12-09T09:00:00Z')
+  const id = randomUUID()
+  try {
+    const seed = openStore(file)
+    seed.createOwner(owner.timeZone)
+    const original = seed.today(owner, now)
+    seed.addTask(original.id, id, {
+      title: 'Existing task', estimatedMinutes: null, targetQuantity: 1, nextStep: null, optional: false,
+    })
+    seed.close()
+    const legacy = new DatabaseSync(file)
+    legacy.exec(`
+      ALTER TABLE daily_plans DROP COLUMN accepted;
+      ALTER TABLE tasks DROP COLUMN optional;
+      ALTER TABLE tasks DROP COLUMN deleted;
+      PRAGMA user_version = 0;
+    `)
+    legacy.close()
+    const migrated = openStore(file)
+    try {
+      const plan = migrated.today(owner, now)
+      assert.equal(plan.id, original.id)
+      assert.equal(plan.accepted, false)
+      assert.equal(plan.tasks[0].id, id)
+      assert.equal(plan.tasks[0].optional, false)
+    } finally {
+      migrated.close()
+    }
+  } finally {
+    await rm(file, { force: true })
+    await rmdir(directory)
+  }
 })

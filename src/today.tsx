@@ -1,0 +1,205 @@
+import { useEffect, useRef, useState } from 'react'
+import type { FormEvent } from 'react'
+import { ArrowDown, ArrowUp, Check, Clock3, Ellipsis, Minus, Pencil, Plus, Trash2, Undo2 } from 'lucide-react'
+import { minutesLimit, planTime } from '../shared/plan.ts'
+import type { DailyPlan, Task, TaskDetails } from '../shared/plan.ts'
+import type { PlanChange } from '../server/changes.ts'
+import { TaskEditor } from './task-editor.tsx'
+import { GlassButton } from './vendor/liquid-glass/glass-button.tsx'
+import { GlassDropdownMenu, GlassDropdownMenuContent, GlassDropdownMenuItem, GlassDropdownMenuSeparator, GlassDropdownMenuTrigger } from './vendor/liquid-glass/glass-dropdown-menu.tsx'
+
+const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'full', timeZone: 'UTC' })
+
+interface TodayProps {
+  plan: DailyPlan
+  busy: boolean
+  error: string
+  clearError: () => void
+  save: (path: string, body: object) => Promise<boolean>
+}
+
+export function Today({ plan, busy, error, clearError, save }: TodayProps) {
+  const [budgetInput, setBudgetInput] = useState<string>()
+  const [editor, setEditor] = useState<{ mode: 'new' | 'edit'; id: string }>()
+  const [deleted, setDeleted] = useState<Task>()
+  const [notice, setNotice] = useState('')
+  const nextRow = useRef<HTMLLIElement>(null)
+  const openedPlan = useRef('')
+  const { tasks, availableMinutes, accepted } = plan
+  const { planned, optional, unestimated } = planTime(tasks)
+  const remaining = availableMinutes === null ? null : availableMinutes - planned
+  const completed = tasks.filter(task => task.status === 'done').length
+  const next = tasks.find(task => task.status === 'pending' && !task.optional)
+    ?? tasks.find(task => task.status === 'pending')
+  const edited = tasks.find(task => task.id === editor?.id)
+  const availability = budgetInput ?? String(availableMinutes ?? '')
+
+  useEffect(() => {
+    if (openedPlan.current === plan.id) return
+    openedPlan.current = plan.id
+    if (accepted) nextRow.current?.scrollIntoView({ block: 'nearest' })
+  }, [accepted, plan.id])
+
+  async function change(body: PlanChange, message?: string) {
+    setNotice('')
+    const success = await save('today/change', body)
+    if (success && message) setNotice(message)
+    return success
+  }
+
+  async function saveAvailability(event: FormEvent) {
+    event.preventDefault()
+    if (await change({ action: 'availability', minutes: availability === '' ? null : Number(availability) }, 'Available time saved.')) {
+      setBudgetInput(undefined)
+    }
+  }
+
+  function openEditor(task?: Task) {
+    clearError()
+    setEditor(task ? { mode: 'edit', id: task.id } : { mode: 'new', id: crypto.randomUUID() })
+  }
+
+  function closeEditor() {
+    clearError()
+    setEditor(undefined)
+  }
+
+  async function saveTask(details: TaskDetails) {
+    if (!editor) return
+    if (editor.mode === 'new') {
+      if (!await save('today/tasks', { ...details, taskId: editor.id })) return
+      setNotice('Task added.')
+    } else if (!edited || !await change({ action: 'details', id: edited.id, revision: edited.revision, details }, 'Task updated.')) {
+      return
+    }
+    closeEditor()
+  }
+
+  async function remove(task: Task) {
+    if (await change({ action: 'delete', id: task.id, revision: task.revision })) {
+      setDeleted({ ...task, revision: task.revision + 1 })
+    }
+  }
+
+  async function undo() {
+    if (deleted && await change({ action: 'restore', id: deleted.id, revision: deleted.revision }, 'Task restored.')) {
+      setDeleted(undefined)
+    }
+  }
+
+  const percentage = availableMinutes
+    ? Math.min(100, (planned / availableMinutes) * 100)
+    : Number(planned > 0 && availableMinutes !== null) * 100
+
+  return (
+    <main className="page workspace">
+      <header className="day-heading">
+        <time dateTime={plan.localDate} className="date">{dateFormat.format(new Date(plan.localDate))}</time>
+        <h1>Today</h1>
+      </header>
+      {error && !editor && <p className="message error" role="alert">{error}</p>}
+      <div className="workspace-grid">
+        <section aria-labelledby="tasks-heading">
+          <div className="section-heading">
+            <div>
+              <h2 id="tasks-heading">Tasks</h2>
+              <p className="metadata">{completed} of {tasks.length} complete</p>
+            </div>
+            <GlassButton material="tinted" className="primary-glass" icon={<Plus />} iconPosition="start" tempo="quick"
+              disabled={busy} onClick={() => openEditor()}>Add task</GlassButton>
+          </div>
+          <div className="surface task-panel">
+            {tasks.length === 0 ? <p className="empty">Add a task to start planning your day.</p> : (
+              <ul className="tasks">
+                {tasks.map((task, index) => {
+                  const done = task.status === 'done'
+                  const progress = (amount: number) => void change({ action: 'progress', id: task.id, revision: task.revision, amount },
+                    `${task.title} · ${amount}/${task.targetQuantity}`)
+                  const go = (direction: 'up' | 'down', neighbor: Task) => void change({ action: 'move', id: task.id,
+                    neighborId: neighbor.id, direction }, `Task moved ${direction}.`)
+                  return (
+                    <li ref={next?.id === task.id ? nextRow : undefined}
+                      className={`task-row${next?.id === task.id ? ' up-next' : ''}`} key={task.id}>
+                      <button className="task-check" type="button" aria-label={`Complete ${task.title}`} aria-pressed={done}
+                        disabled={busy} onClick={() => progress(done ? 0 : task.targetQuantity)}>
+                        {done && <Check size={15} strokeWidth={2.8} />}
+                      </button>
+                      <div className="task-content">
+                        {next?.id === task.id && <span className="next-label">Up next</span>}
+                        <button className="task-title" type="button" disabled={busy} onClick={() => openEditor(task)}>{task.title}</button>
+                        {(task.estimatedMinutes !== null || task.optional) && <p className="metadata task-meta">
+                          {task.estimatedMinutes !== null && <span><Clock3 size={13} /> {task.estimatedMinutes} min</span>}
+                          {task.optional && <span>Optional</span>}
+                        </p>}
+                        {task.nextStep && <p className="task-note">{task.nextStep}</p>}
+                      </div>
+                      {task.targetQuantity > 1 && <div className="quantity">
+                        <button className="icon-button" type="button" aria-label={`Decrease progress for ${task.title}`}
+                          disabled={busy || task.completedQuantity === 0} onClick={() => progress(task.completedQuantity - 1)}><Minus size={15} /></button>
+                        <span aria-label={`${task.completedQuantity} of ${task.targetQuantity}`}>{task.completedQuantity}/{task.targetQuantity}</span>
+                        <button className="icon-button" type="button" aria-label={`Increase progress for ${task.title}`}
+                          disabled={busy || done} onClick={() => progress(task.completedQuantity + 1)}><Plus size={15} /></button>
+                      </div>}
+                      <GlassDropdownMenu tempo="quick">
+                        <GlassDropdownMenuTrigger aria-label={`Actions for ${task.title}`} className="row-menu" disabled={busy}>
+                          <Ellipsis />
+                        </GlassDropdownMenuTrigger>
+                        <GlassDropdownMenuContent align="end" className="task-menu">
+                          <GlassDropdownMenuItem onSelect={() => openEditor(task)}><Pencil /> Edit task</GlassDropdownMenuItem>
+                          <GlassDropdownMenuItem disabled={index === 0} onSelect={() => go('up', tasks[index - 1])}><ArrowUp /> Move up</GlassDropdownMenuItem>
+                          <GlassDropdownMenuItem disabled={index === tasks.length - 1} onSelect={() => go('down', tasks[index + 1])}><ArrowDown /> Move down</GlassDropdownMenuItem>
+                          <GlassDropdownMenuSeparator />
+                          <GlassDropdownMenuItem destructive onSelect={() => void remove(task)}><Trash2 /> Delete task</GlassDropdownMenuItem>
+                        </GlassDropdownMenuContent>
+                      </GlassDropdownMenu>
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+          </div>
+          {deleted && <div className="undo-bar">
+            <p role="status">Task deleted.</p>
+            <GlassButton className="surface-control" size="sm" icon={<Undo2 />} iconPosition="start" disabled={busy}
+              onClick={() => void undo()}>Undo</GlassButton>
+          </div>}
+          <p className="screen-reader" role="status">{notice}</p>
+        </section>
+        <aside className="surface budget" aria-labelledby="budget-heading">
+          <h2 id="budget-heading">Time budget</h2>
+          <form onSubmit={event => void saveAvailability(event)} className="budget-form">
+            <label htmlFor="available-minutes">Available time (min)</label>
+            <div className="form-row">
+              <input id="available-minutes" type="number" min="0" max={minutesLimit} value={availability}
+                placeholder="Set minutes" readOnly={busy} onChange={event => setBudgetInput(event.target.value)} />
+              <button className="quiet-button" disabled={busy || availability === String(availableMinutes ?? '')}>Save</button>
+            </div>
+          </form>
+          <dl className="time-summary">
+            <div><dt>Planned</dt><dd>{planned} min</dd></div>
+            {optional > 0 && <div><dt>Includes optional work</dt><dd>{optional} min</dd></div>}
+          </dl>
+          {remaining !== null && <>
+            <div className={`budget-track${remaining < 0 ? ' exceeded' : ''}`} aria-hidden="true">
+              <span style={{ width: `${percentage}%` }} />
+            </div>
+            <p className={remaining < 0 ? 'budget-caption error' : 'budget-caption metadata'} aria-live="polite">
+              {remaining < 0 ? `Over by ${Math.abs(remaining)} min` : `${remaining} min free`}
+            </p>
+          </>}
+          {unestimated > 0 && <p className="metadata estimate-note">{unestimated} {unestimated === 1 ? 'task has' : 'tasks have'} no estimate.</p>}
+          <div className="budget-footer">
+            {accepted && <p className="accepted"><Check size={16} /> Plan accepted</p>}
+            <GlassButton className="surface-control" icon={accepted ? <Pencil /> : <Check />} iconPosition="start" tempo="quick"
+              disabled={busy || (!accepted && (tasks.length === 0 || availability !== String(availableMinutes ?? '')))}
+              onClick={() => void change({ action: 'accept', accepted: !accepted }, accepted ? 'Plan reopened.' : 'Plan accepted.')}>
+              {accepted ? 'Reopen plan' : 'Accept plan'}
+            </GlassButton>
+          </div>
+        </aside>
+      </div>
+      {editor && <TaskEditor key={editor.id} mode={editor.mode} task={edited} busy={busy} close={closeEditor}
+        error={error || (editor.mode === 'edit' && !edited ? 'This task is no longer available.' : '')} submit={details => void saveTask(details)} />}
+    </main>
+  )
+}

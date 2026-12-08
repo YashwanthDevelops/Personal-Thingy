@@ -2,11 +2,24 @@ import { createHash, randomBytes, randomUUID, scryptSync, timingSafeEqual } from
 import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import type { DailyPlan, Task } from '../shared/plan.ts'
+import type { DailyPlan, Task, TaskDetails } from '../shared/plan.ts'
+import type { PlanChange } from './changes.ts'
 
 const ownerId = 'owner'
 export const sessionSeconds = 60 * 60 * 24 * 7
 const tokenHash = (token: string) => createHash('sha256').update(token).digest('hex')
+
+function transaction<T>(db: DatabaseSync, work: () => T) {
+  db.exec('BEGIN IMMEDIATE')
+  try {
+    const result = work()
+    db.exec('COMMIT')
+    return result
+  } catch (error) {
+    db.exec('ROLLBACK')
+    throw error
+  }
+}
 
 export function localDate(timeZone: string, now = new Date()) {
   const parts = new Intl.DateTimeFormat('en-CA', {
@@ -55,7 +68,20 @@ export function openStore(path: string) {
     ) STRICT;
   `)
 
+  transaction(db, () => {
+    const version = db.prepare('PRAGMA user_version').get()?.user_version
+    if (version === 0) {
+      db.exec(`
+        ALTER TABLE daily_plans ADD COLUMN accepted INTEGER NOT NULL DEFAULT 0 CHECK (accepted IN (0, 1));
+        ALTER TABLE tasks ADD COLUMN optional INTEGER NOT NULL DEFAULT 0 CHECK (optional IN (0, 1));
+        ALTER TABLE tasks ADD COLUMN deleted INTEGER NOT NULL DEFAULT 0 CHECK (deleted IN (0, 1));
+        PRAGMA user_version = 1;
+      `)
+    }
+  })
+
   const findOwner = db.prepare('SELECT * FROM owner WHERE id = ?')
+  const readTask = db.prepare('SELECT position, revision, target_quantity, completed_quantity, deleted FROM tasks WHERE plan_id = ? AND id = ?')
 
   return {
     close: () => db.close(),
@@ -91,25 +117,83 @@ export function openStore(path: string) {
       db.prepare('INSERT INTO daily_plans (id, owner_id, local_date) VALUES (?, ?, ?) ON CONFLICT(owner_id, local_date) DO NOTHING')
         .run(randomUUID(), owner.id, date)
       const plan = db.prepare(`
-        SELECT id, local_date AS localDate, available_minutes AS availableMinutes, commitment
+        SELECT id, local_date AS localDate, available_minutes AS availableMinutes, commitment, accepted
         FROM daily_plans WHERE owner_id = ? AND local_date = ?
-      `).get(owner.id, date) as Omit<DailyPlan, 'tasks'>
+      `).get(owner.id, date) as Omit<DailyPlan, 'tasks' | 'accepted'> & { accepted: number }
       const tasks = db.prepare(`
         SELECT id, title, position, estimated_minutes AS estimatedMinutes,
           target_quantity AS targetQuantity, completed_quantity AS completedQuantity,
-          status, next_step AS nextStep, revision
-        FROM tasks WHERE plan_id = ? ORDER BY position
-      `).all(plan.id) as unknown as Task[]
-      return { ...plan, tasks }
+          status, next_step AS nextStep, revision, optional
+        FROM tasks WHERE plan_id = ? AND deleted = 0 ORDER BY position
+      `).all(plan.id) as unknown as (Omit<Task, 'optional'> & { optional: number })[]
+      return { ...plan, accepted: Boolean(plan.accepted), tasks: tasks.map(task => ({ ...task, optional: Boolean(task.optional) })) }
     },
-    addTask(planId: string, taskId: string, title: string) {
+    addTask(planId: string, taskId: string, task: TaskDetails) {
       db.prepare(`
-        INSERT INTO tasks (id, plan_id, title, position)
-        SELECT ?, ?, ?, COALESCE(MAX(position), 0) + 1 FROM tasks WHERE plan_id = ?
+        INSERT INTO tasks (id, plan_id, title, estimated_minutes, target_quantity, next_step, optional, position)
+        SELECT ?, ?, ?, ?, ?, ?, ?, COALESCE(MAX(position), 0) + 1 FROM tasks WHERE plan_id = ?
         ON CONFLICT(id) DO NOTHING
-      `).run(taskId, planId, title, planId)
-      const saved = db.prepare('SELECT 1 FROM tasks WHERE id = ? AND plan_id = ? AND title = ?').get(taskId, planId, title)
+      `).run(taskId, planId, task.title, task.estimatedMinutes, task.targetQuantity, task.nextStep, Number(task.optional), planId)
+      const saved = db.prepare(`
+        SELECT 1 FROM tasks WHERE id = ? AND plan_id = ? AND title = ?
+          AND estimated_minutes IS ? AND target_quantity = ? AND next_step IS ? AND optional = ? AND deleted = 0
+      `).get(taskId, planId, task.title, task.estimatedMinutes, task.targetQuantity, task.nextStep, Number(task.optional))
       return Boolean(saved)
+    },
+    changePlan(planId: string, change: PlanChange): string | undefined {
+      return transaction(db, () => {
+        if (change.action === 'availability') {
+          db.prepare('UPDATE daily_plans SET available_minutes = ? WHERE id = ?').run(change.minutes, planId)
+          return
+        }
+        if (change.action === 'accept') {
+          db.prepare('UPDATE daily_plans SET accepted = ? WHERE id = ?').run(Number(change.accepted), planId)
+          return
+        }
+        const task = readTask.get(planId, change.id) as {
+          position: number; revision: number; target_quantity: number; completed_quantity: number; deleted: number
+        } | undefined
+        if (!task) return 'This task is no longer available.'
+
+        if (change.action === 'delete' || change.action === 'restore') {
+          const deleted = Number(change.action === 'delete')
+          if (task.deleted === deleted) return
+          if (task.revision !== change.revision) return 'This task changed. Review it and try again.'
+          db.prepare('UPDATE tasks SET deleted = ?, revision = revision + 1 WHERE id = ?').run(deleted, change.id)
+          return
+        }
+        if (task.deleted) return 'This task was deleted.'
+
+        if (change.action === 'move') {
+          const neighbor = change.direction === 'up'
+            ? db.prepare('SELECT id, position FROM tasks WHERE plan_id = ? AND deleted = 0 AND position < ? ORDER BY position DESC LIMIT 1')
+            : db.prepare('SELECT id, position FROM tasks WHERE plan_id = ? AND deleted = 0 AND position > ? ORDER BY position LIMIT 1')
+          const row = neighbor.get(planId, task.position) as { id: string; position: number } | undefined
+          if (row?.id !== change.neighborId) return 'The task order changed. Review it and try again.'
+          const move = db.prepare('UPDATE tasks SET position = ? WHERE id = ?')
+          move.run(0, change.id)
+          move.run(task.position, row.id)
+          move.run(row.position, change.id)
+          return
+        }
+
+        if (change.action === 'progress' && task.completed_quantity === change.amount) return
+        if (task.revision !== change.revision) return 'This task changed. Review it and try again.'
+        if (change.action === 'progress') {
+          if (change.amount > task.target_quantity) return 'Progress exceeds the task target.'
+          db.prepare('UPDATE tasks SET completed_quantity = ?, status = ?, revision = revision + 1 WHERE id = ?')
+            .run(change.amount, change.amount === task.target_quantity ? 'done' : 'pending', change.id)
+          return
+        }
+
+        const { title, estimatedMinutes, targetQuantity, nextStep, optional } = change.details
+        if (targetQuantity < task.completed_quantity) return 'Reduce the completed count before lowering the target.'
+        db.prepare(`
+          UPDATE tasks SET title = ?, estimated_minutes = ?, target_quantity = ?, next_step = ?,
+            optional = ?, status = ?, revision = revision + 1 WHERE id = ?
+        `).run(title, estimatedMinutes, targetQuantity, nextStep, Number(optional),
+          task.completed_quantity === targetQuantity ? 'done' : 'pending', change.id)
+      })
     },
   }
 }

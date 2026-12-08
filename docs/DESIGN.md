@@ -54,6 +54,8 @@ Show one seven-day chart with selectable days, a streak, and weekly consistency.
 
 Use **GlassTabs** for view switching, **GlassActionButton** for the prominent Gemini action, and **GlassDropdownMenu** for occasional row actions. Keep the writing surface, chart, and task rows plain. Reordering is available by keyboard through **Move up** and **Move down**. [Tabs](https://liquidglass.onemorethink.dev/docs/tabs) · [Action button](https://liquidglass.onemorethink.dev/docs/action-button) · [Dropdown menu](https://liquidglass.onemorethink.dev/docs/dropdown-menu)
 
+Phase 2 uses **GlassButton** for Add task, Accept plan, sign-in, sign-out, and undo. **GlassDropdownMenu** holds editing, ordering, and deletion. The frosted top bar frames a solid task list and time budget. The task editor uses a native dialog for keyboard focus and Escape. The Liquid Glass button and dropdown sources come from the project’s component registry and carry its MIT notice in `src/vendor/liquid-glass/LICENSE`. [Button](https://liquidglass.onemorethink.dev/docs/button) · [Registry documentation](https://liquidglass.onemorethink.dev/docs/installation)
+
 ## Phone system
 
 Open directly to **Today**, the date, and one grouped list in the same order as the laptop. Mark the first unfinished row **Up next**. Float a tinted **+ Add task** button above the bottom safe area and leave enough scroll padding to reach the last task. The phone scope is manual task management.

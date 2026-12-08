@@ -22,6 +22,12 @@ Personal Thingy serves one owner across two devices. The laptop website supports
 - **SQLite.** A unique constraint on owner and local date makes repeated visits reuse one plan. Task IDs are generated once per submission so a retried save preserves one task. The default time zone is `Asia/Kolkata`. Set `PLANNER_TIME_ZONE` in `.env` before creating the owner to use a different zone.
 - **Hosting.** Phase 1 runs on the laptop. The hosting target is one Node process with a persistent volume. Select the external host during the website release in Phase 5. Configure the deployed HTTPS address as `APP_ORIGIN` so the server validates write requests against that origin and sets a secure session cookie.
 
+## Phase 2 implementation
+
+Today saves the time budget and acceptance state separately from tasks. The server validates each task operation. Editing a task or logging progress checks its revision, and reordering swaps only the positions of adjacent tasks in one transaction. A stale edit returns the current plan so the editor can show fresh saved values alongside the user’s draft.
+
+An in-place SQLite migration preserves the Phase 1 database. It adds plan acceptance, optional tasks, and a deletion flag. Undo clears the deletion flag, preserving the original task ID, count, and notes.
+
 ## Records and invariants
 
 | Record | Fields or behavior to preserve |

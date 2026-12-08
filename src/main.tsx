@@ -1,8 +1,10 @@
 import { StrictMode, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { createRoot } from 'react-dom/client'
-import { taskTitleLimit } from '../shared/plan.ts'
 import type { DailyPlan } from '../shared/plan.ts'
+import { LogOut } from 'lucide-react'
+import { Today } from './today.tsx'
+import { GlassButton } from './vendor/liquid-glass/glass-button.tsx'
 import './styles.css'
 
 async function request(path: string, body?: object) {
@@ -13,17 +15,19 @@ async function request(path: string, body?: object) {
   })
   if (!response.ok) {
     const details = await response.json().catch(() => null)
-    throw new ApiError(details?.error ?? 'Couldn’t reach the planner. Try again.', response.status)
+    throw new ApiError(details?.error ?? 'Couldn’t reach the planner. Try again.', response.status, details?.plan)
   }
   return response
 }
 
 class ApiError extends Error {
   status: number
+  plan?: DailyPlan
 
-  constructor(message: string, status: number) {
+  constructor(message: string, status: number, plan?: DailyPlan) {
     super(message)
     this.status = status
+    this.plan = plan
   }
 }
 
@@ -34,11 +38,9 @@ function formatError(error: unknown) {
 function App() {
   const [plan, setPlan] = useState<DailyPlan | null>()
   const [password, setPassword] = useState('')
-  const [title, setTitle] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [notice, setNotice] = useState('')
-  const pendingTask = useRef<{ title: string; id: string } | null>(null)
+  const activeRequest = useRef(false)
 
   async function loadToday() {
     try {
@@ -61,15 +63,19 @@ function App() {
   useEffect(() => { void refresh() }, [])
 
   async function run(action: () => Promise<void>) {
+    if (activeRequest.current) return false
+    activeRequest.current = true
     setBusy(true)
     setError('')
-    setNotice('')
     try {
       await action()
+      return true
     } catch (error) {
-      if (plan && error instanceof ApiError && error.status === 401) setPlan(null)
+      if (error instanceof ApiError && error.plan) setPlan(error.plan)
       setError(formatError(error))
+      return false
     } finally {
+      activeRequest.current = false
       setBusy(false)
     }
   }
@@ -87,30 +93,13 @@ function App() {
     void run(async () => {
       await request('sign-out', {})
       setPlan(null)
-      setTitle('')
-      pendingTask.current = null
     })
   }
 
-  function addTask(event: FormEvent) {
-    event.preventDefault()
-    if (!plan || !title.trim()) return
-    const taskTitle = title.trim()
-    if (pendingTask.current?.title !== taskTitle) {
-      pendingTask.current = { title: taskTitle, id: crypto.randomUUID() }
-    }
-    const taskId = pendingTask.current.id
-    void run(async () => {
-      try {
-        const response = await request('today/tasks', { title: taskTitle, taskId, planId: plan.id })
-        setPlan(await response.json() as DailyPlan)
-      } catch (error) {
-        if (error instanceof ApiError && error.status === 409) await loadToday()
-        throw error
-      }
-      pendingTask.current = null
-      setTitle('')
-      setNotice('Task added.')
+  function save(path: string, body: object) {
+    return run(async () => {
+      const response = await request(path, { ...body, planId: plan?.id })
+      setPlan(await response.json() as DailyPlan)
     })
   }
 
@@ -118,7 +107,8 @@ function App() {
     <>
       <header className="topbar">
         <span className="brand"><span className="brand-mark" aria-hidden="true">✓</span> Personal Thingy</span>
-        {plan && <button className="secondary" type="button" disabled={busy} onClick={signOut}>Sign out</button>}
+        {plan && <GlassButton className="surface-control" icon={<LogOut />} iconPosition="start"
+          tempo="quick" disabled={busy} onClick={signOut}>Sign out</GlassButton>}
       </header>
       {plan === undefined ? (
         <main className="page">
@@ -132,39 +122,13 @@ function App() {
             <input id="password" type="password" autoComplete="current-password" required
               value={password} disabled={busy} onChange={event => setPassword(event.target.value)} />
             {error && <p className="error" role="alert">{error}</p>}
-            <button disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
+            <GlassButton material="tinted" className="primary-glass" type="submit" disabled={busy}>
+              {busy ? 'Signing in…' : 'Sign in'}
+            </GlassButton>
           </form>
         </main>
       ) : (
-        <main className="page">
-          <h1>Today</h1>
-          <time dateTime={plan.localDate} className="date">
-            {new Intl.DateTimeFormat(undefined, { dateStyle: 'full', timeZone: 'UTC' }).format(new Date(plan.localDate))}
-          </time>
-          <section className="task-section" aria-labelledby="tasks-heading">
-            <div className="section-heading">
-              <h2 id="tasks-heading">Tasks</h2>
-              <span className="count">{plan.tasks.length} {plan.tasks.length === 1 ? 'task' : 'tasks'}</span>
-            </div>
-            <div className="surface">
-              {plan.tasks.length ? (
-                <ol className="tasks">
-                  {plan.tasks.map(task => <li key={task.id}>{task.title}</li>)}
-                </ol>
-              ) : <p className="empty">Your plan is empty. Add a task to get started.</p>}
-              <form className="task-form" onSubmit={addTask}>
-                <label htmlFor="task-title">Task name</label>
-                <div className="form-row">
-                  <input id="task-title" required maxLength={taskTitleLimit} value={title}
-                    readOnly={busy} onChange={event => setTitle(event.target.value)} />
-                  <button disabled={busy || !title.trim()}>Add task</button>
-                </div>
-              </form>
-            </div>
-            {error && <p className="error" role="alert">{error}</p>}
-            <p className="notice" role="status">{notice}</p>
-          </section>
-        </main>
+        <Today plan={plan} busy={busy} error={error} clearError={() => setError('')} save={save} />
       )}
     </>
   )

@@ -1,12 +1,11 @@
 import express from 'express'
 import type { Request } from 'express'
 import { join } from 'node:path'
-import { taskTitleLimit } from '../shared/plan.ts'
+import { changeSchema, taskCreation, uuid } from './changes.ts'
 import { sessionSeconds } from './store.ts'
 import type { openStore } from './store.ts'
 
 const cookieName = 'planner_session'
-const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 
 function sessionToken(req: Request) {
   return req.headers.cookie?.match(/(?:^|;\s*)planner_session=([0-9a-f]{64})(?:;|$)/)?.[1] ?? ''
@@ -33,7 +32,7 @@ export function createApp(store: ReturnType<typeof openStore>, options: { origin
     }
     next()
   })
-  api.use(express.json({ limit: '4kb' }))
+  api.use(express.json({ limit: '12kb' }))
 
   let retryAfter = 0
   let failures = 0
@@ -82,24 +81,42 @@ export function createApp(store: ReturnType<typeof openStore>, options: { origin
   })
 
   api.post('/today/tasks', (req, res) => {
-    const title = typeof req.body?.title === 'string' ? req.body.title.trim() : ''
-    const taskId: unknown = req.body?.taskId
-    if (!title || title.length > taskTitleLimit || typeof taskId !== 'string' || !uuidPattern.test(taskId)) {
-      res.status(400).json({ error: `Enter a task name of 1–${taskTitleLimit} characters.` })
+    const task = taskCreation.safeParse(req.body)
+    if (!task.success) {
+      res.status(400).json({ error: 'Check the task name, estimate, and target.' })
       return
     }
     const now = new Date()
     const owner = res.locals.owner
     const plan = store.today(owner, now)
-    if (req.body.planId !== plan.id) {
-      res.status(409).json({ error: 'A new day has started. Review Today and try again.' })
+    if (task.data.planId !== plan.id) {
+      res.status(409).json({ error: 'A new day has started. Review Today and try again.', plan })
       return
     }
-    if (!store.addTask(plan.id, taskId, title)) {
-      res.status(409).json({ error: 'That task was already saved. Review Today and try again.' })
+    if (!store.addTask(plan.id, task.data.taskId, task.data)) {
+      res.status(409).json({ error: 'That task was already saved. Review Today and try again.', plan })
       return
     }
     res.status(201).json(store.today(owner, now))
+  })
+
+  api.post('/today/change', (req, res) => {
+    const change = changeSchema.safeParse(req.body)
+    if (!change.success || !uuid.safeParse(req.body?.planId).success) {
+      res.status(400).json({ error: 'Check the values and try again.' })
+      return
+    }
+    const owner = res.locals.owner
+    const now = new Date()
+    const plan = store.today(owner, now)
+    const error = req.body.planId !== plan.id
+      ? 'A new day has started. Review Today and try again.'
+      : store.changePlan(plan.id, change.data)
+    if (error) {
+      res.status(409).json({ error, plan })
+      return
+    }
+    res.json(store.today(owner, now))
   })
 
   api.use((_req, res) => {
