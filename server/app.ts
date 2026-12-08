@@ -16,6 +16,7 @@ function sessionToken(req: Request) {
 export function createApp(store: ReturnType<typeof openStore>, options: { origin?: string; assets?: string } = {}) {
   const app = express()
   app.disable('x-powered-by')
+  app.get('/healthz', (_req, res) => res.status(200).send('ok'))
   const cookieOptions = {
     httpOnly: true,
     sameSite: 'lax' as const,

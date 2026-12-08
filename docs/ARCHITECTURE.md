@@ -20,7 +20,7 @@ Personal Thingy serves one owner across two devices. The laptop website supports
 - **React and Vite.** React renders sign-in and Today. Vite serves and rebuilds the website during development and proxies API requests to the Node server. The Express server serves the built frontend and API from one origin in production.
 - **Owner authentication.** `npm run setup` creates a single owner with a generated password, salted scrypt hash, and planning time zone. Sign-in issues an HTTP-only session cookie. SQLite stores a hash of the session token so the server can expire it and revoke it on sign-out.
 - **SQLite.** A unique constraint on owner and local date makes repeated visits reuse one plan. Task IDs are generated once per submission so a retried save preserves one task. The default time zone is `Asia/Kolkata`. Set `PLANNER_TIME_ZONE` in `.env` before creating the owner to use a different zone.
-- **Hosting.** Phase 1 runs on the laptop. The hosting target is one Node process with a persistent volume. Select the external host during the website release in Phase 5. Configure the deployed HTTPS address as `APP_ORIGIN` so the server validates write requests against that origin and sets a secure session cookie.
+- **Hosting.** Phase 1 runs on the laptop. Phase 5 prepares a Render Docker web service in Singapore with a 1 GB persistent disk at `/var/data`. `DATABASE_PATH` points to the disk-backed SQLite file. The server uses Render’s `RENDER_EXTERNAL_URL` as the HTTPS origin unless a custom `APP_ORIGIN` is configured. The service is single-instance to keep SQLite writes on one disk.
 
 ## Phase 2 implementation
 

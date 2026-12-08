@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: personal-thingy
+    runtime: docker
+    plan: starter
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /healthz
+    disk:
+      name: planner-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: PLANNER_TIME_ZONE
+        value: Asia/Kolkata
+      - key: DATABASE_PATH
+        value: /var/data/planner.sqlite
+      - key: HOST
+        value: 0.0.0.0

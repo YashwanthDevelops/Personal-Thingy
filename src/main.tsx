@@ -136,7 +136,7 @@ function App() {
           </form>
           <details className="sign-in-help" open={Boolean(error) || undefined}>
             <summary>First time or lost your password?</summary>
-            <p>Open a terminal in the Personal-Thingy folder. Run <code>npm run setup</code> to create your account, or <code>npm run reset-password</code> to replace a lost password. Paste the printed password above.</p>
+            <p>For the first setup, run <code>npm run setup</code> from the project folder. On Render, use the service’s Shell tab. To replace a lost password, run <code>npm run reset-password</code> there. Save the printed password, then paste it above.</p>
           </details>
         </main>
       ) : (

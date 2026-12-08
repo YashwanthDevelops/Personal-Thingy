@@ -17,7 +17,7 @@
 | 2 | Website manual planning | The owner can plan a day, log partial progress, and resume it on the laptop. | Complete |
 | 3 | Website routines and Progress | A sample week verifies recurrence, partial outcomes, history, and streaks. | Complete |
 | 4 | Website Gemini planning and recap | Reviewed proposals apply once and provider failures preserve manual planning. | Implemented; provider eligibility and live call pending |
-| 5 | Website release | The deployed daily workflow passes the laptop completion check in the delivery plan. | Pending |
+| 5 | Website release | The deployed daily workflow passes the laptop completion check in the delivery plan. | Deployment prepared; awaiting account and cost approval |
 | 6 | Mobile Today | After the website release, the installed companion supports manual task updates on the target phone. | Pending |
 | 7 | Cross-device verification and v1 release | Both devices agree after concurrent changes, retries, and a full daily workflow. | Pending |
 
@@ -57,6 +57,16 @@
 - [ ] Configure and verify a real Gemini project, key, model availability, and project quota after confirming provider eligibility. No key or quota was available for this build.
 
 The source compiled and the production website built successfully with `npm run build`. Live Gemini behavior has not been exercised.
+
+### Phase 5 release preparation
+
+- [x] Add a production Docker image, Docker secret exclusions, Render Blueprint, persistent SQLite mount, and Singapore region configuration.
+- [x] Add a public health check and use Render’s HTTPS service URL for origin checks and secure session cookies.
+- [x] Build production assets and smoke-check the production server: `/` returns 200, `/healthz` returns 200, and signed-out `/api/today` returns 401.
+- [ ] Deploy the Blueprint, initialize the owner through Render’s paid Shell, and verify saved data after a redeploy.
+- [ ] Exercise the complete daily workflow, preferences, focus states, and two simultaneous browser sessions on the deployed laptop site.
+
+External release is waiting for Render account access and approval of the recurring price. The prepared service is estimated at $7/month compute plus $0.25/month for its 1 GB persistent disk, before tax; see [deployment details](DEPLOYMENT.md). Docker is not installed on this machine, so the container image itself has not been built locally.
 
 ### Remaining checks
 
