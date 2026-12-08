@@ -1,0 +1,50 @@
+# Architecture plan
+
+## Product scope
+
+Personal Thingy serves one owner across two devices. The laptop website supports daily planning, manual editing, optional Gemini assistance, and performance review. The phone companion is an installable, online-first web app for reading and updating the same daily plan manually. Both devices use one private account.
+
+## Application boundaries
+
+| Part | Responsibility |
+| --- | --- |
+| Laptop interface | React and TypeScript views for Today and Progress, including morning planning, plan review, evening recap, and history. |
+| Phone interface | A separate Today layout in the same codebase. Supports add, edit, delete, check-off, and partial completion. |
+| Shared planning logic | Validate targets and durations, expand recurring tasks, calculate capacity, and apply confirmed edits. Both interfaces use the same rules. |
+| Application server | Authenticate the owner, authorize access to each record, persist changes, and call the optional AI provider. |
+| Shared database | Store routines, dated plans, and task progress. A relational database suits the ownership, uniqueness, and transaction requirements. Hosting and auth providers remain open. |
+| AI adapter | Accept a planning or recap request and return a structured proposal. Keep provider credentials on the server. |
+
+## Records and invariants
+
+| Record | Fields or behavior to preserve |
+| --- | --- |
+| Owner preferences | Account ID, planning time zone, usual availability, and AI preference. Both devices resolve “today” using this time zone. |
+| Routine | Name, recurrence, target quantity, unit, estimated minutes, priority, and any sequence such as record → edit. |
+| Daily plan | Owner, local date, available minutes, confirmed commitment for the day, and ordered tasks. Keep one plan per owner and date. |
+| Daily task | Stable ID, optional source routine, title, ordering, duration, target, completed quantity, status, optional next-step note, and revision. Snapshot routine values when creating the task so later changes preserve history. |
+
+Opening Today twice or mentioning an existing routine in a morning note should produce one instance of that routine for the day. X and LinkedIn have separate completion records even when planned as one writing session. Open-source and personal project tasks also remain distinct. A counted task such as LeetCode can be partially complete. Optional research is excluded from the daily commitment by default.
+
+## Daily workflow
+
+1. **Open Today.** Load the dated plan, progress, and the laptop’s weekly snapshot. Use the last confirmed state on return visits.
+2. **Plan.** Enter availability and tasks manually, or ask Gemini to interpret a note. Match proposed items to existing tasks and label optional work. Show total minutes and any overage before acceptance.
+3. **Work.** Save check-offs, quantities, next steps, and reordering as small updates. Advancing Instagram from recording to editing depends on completing the current step.
+4. **Review.** For an evening recap, show the proposed changes against current quantities. “Solved one today” means a daily total. “Solved one more” means an increment. Ask for clarification when the matching task or quantity is ambiguous; leave unmentioned work as recorded.
+5. **Measure.** Derive stats from confirmed records. A streak counts consecutive local dates on which the saved daily commitment was met. Show weekly consistency and partial outcomes alongside it. Optional tasks can contribute to output totals without affecting the streak.
+
+## Cross-device consistency
+
+- Load current server state on open and refresh it when a device returns to the foreground. After a successful write, display the confirmed result. Live subscriptions can be considered if that proves insufficient.
+- Send field-level changes. Reordering task IDs on the laptop must preserve quantities updated from the phone. Check the relevant revision before changing an already-edited field and offer the latest value for review when edits conflict.
+- Apply each accepted AI proposal as one transaction. Give confirmations and manual increments a stable operation ID so retries cannot double progress. Reject stale proposals affecting tasks that changed on the other device and refresh the preview.
+- Support undo for deletion. A failed save keeps the pending edit visible with a retry action. Only confirmed saves count toward stats.
+
+## Gemini and privacy
+
+Morning interpretation and evening recap each take one request in the proposed flow. An explicit replan adds another. Navigation, stats, check-offs, and manual edits use the ordinary application service. Validate the AI output, resolve task IDs within the authenticated owner’s plan, and let the owner confirm changes.
+
+Gemini Flash-Lite is a candidate for developer testing with generic task data. Verify the model’s availability, active project quota, and service terms before enabling it for the intended deployment. The free tier has data-use and use-case conditions. Keep private notes out of unpaid requests and send only the task context needed for the action. Manual planning remains available if AI is disabled, rate-limited, or returns an unusable proposal. [Gemini pricing](https://ai.google.dev/gemini-api/docs/pricing) · [Project limits](https://ai.google.dev/gemini-api/docs/rate-limits) · [Service terms](https://ai.google.dev/gemini-api/terms)
+
+See the [delivery checklist](PROGRESS.md) for the implementation order and cross-device acceptance scenarios.
