@@ -1,40 +1,41 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
+import type { ReactNode } from 'react'
 import { Check, Sparkles } from 'lucide-react'
 import type { DailyPlan } from '../shared/plan.ts'
 import type { PlannerProposal } from '../shared/proposals.ts'
 import { GlassButton } from './vendor/liquid-glass/glass-button.tsx'
-import { request } from './api.ts'
+import { GlassActionButton } from './vendor/liquid-glass/glass-action-button.tsx'
+import { GlassTabs } from './vendor/liquid-glass/glass-tabs.tsx'
+
+const modes = [{ value: 'morning', label: 'Morning plan' }, { value: 'recap', label: 'Evening recap' }] as const
 
 interface AssistantProps {
   plan: DailyPlan
   propose: (mode: 'morning' | 'recap', note: string) => Promise<PlannerProposal | undefined>
   confirm: (proposalId: string) => Promise<boolean>
+  available?: boolean
+  busy: boolean
+  manualEntry?: ReactNode
 }
 
-export function Assistant({ plan, propose, confirm }: AssistantProps) {
+export function Assistant({ plan, propose, confirm, available, busy, manualEntry }: AssistantProps) {
   const [mode, setMode] = useState<'morning' | 'recap'>('morning')
   const [note, setNote] = useState('')
   const [proposal, setProposal] = useState<PlannerProposal>()
   const [working, setWorking] = useState(false)
   const [message, setMessage] = useState('')
-  const [available, setAvailable] = useState(false)
-
-  useEffect(() => {
-    void request('ai/status').then(async response => {
-      const status = await response.json() as { enabled: boolean }
-      setAvailable(status.enabled)
-    }).catch(() => setAvailable(false))
-  }, [])
-
+  const entryMode = manualEntry ? 'morning' : mode
   async function createProposal() {
     setWorking(true)
     setMessage('')
-    const result = await propose(mode, note)
-    if (result) {
+    try {
+      const result = await propose(entryMode, note)
+      if (!result) throw new Error('No proposal returned')
       setProposal(result)
       setMessage('Review the suggested changes before applying them.')
+    } finally {
+      setWorking(false)
     }
-    setWorking(false)
   }
 
   async function applyProposal() {
@@ -49,22 +50,27 @@ export function Assistant({ plan, propose, confirm }: AssistantProps) {
     setWorking(false)
   }
 
-  return <section className="surface assistant-card" aria-labelledby="assistant-heading">
-    <div className="assistant-heading">
-      <span className="assistant-icon"><Sparkles size={18} /></span>
-      <div><h2 id="assistant-heading">Plan with a note</h2><p className="metadata">Turn a quick thought into a reviewable plan.</p></div>
+  return <section className="assistant-card" aria-label="AI entry">
+    {!manualEntry && <GlassTabs aria-label="Assistant mode" options={modes} value={mode} size="sm"
+      className="planner-tabs" highlightClassName="planner-highlight"
+      onValueChange={value => { if (!working && !busy) { setMode(value); setProposal(undefined); setMessage('') } }} />}
+    <div className="composer-row">
+      <label className="screen-reader" htmlFor="assistant-note">What do you want to plan or report?</label>
+      <textarea id="assistant-note" rows={2} maxLength={3000} value={note}
+        placeholder={mode === 'morning' || manualEntry ? 'What do you want to get done today?' : 'What did you finish today?'}
+        readOnly={working || busy} onChange={event => { setNote(event.target.value); setProposal(undefined); setMessage('') }} />
+      {manualEntry}
     </div>
-    <div className="assistant-mode" role="group" aria-label="Assistant mode">
-      <button type="button" aria-pressed={mode === 'morning'} onClick={() => { setMode('morning'); setProposal(undefined) }}>Morning plan</button>
-      <button type="button" aria-pressed={mode === 'recap'} onClick={() => { setMode('recap'); setProposal(undefined) }}>Evening recap</button>
+    <div className="composer-footer">
+      <p className="metadata assistant-privacy">{available
+        ? 'Gemini receives your note and today’s task details. Avoid personal or confidential information.'
+        : available === false ? 'Gemini is off. Use Manual entry to add a task.' : 'Checking Gemini availability…'}</p>
+      {(available || working) && <GlassActionButton material="tinted" className="primary-glass"
+        aria-label="Analyze note"
+        icon={<Sparkles />} pendingLabel="Analyzing…" successLabel="Ready to review" errorLabel="Try again"
+        disabled={!working && (busy || !note.trim() || Boolean(proposal))} resetKey={entryMode + note} resetAfter={1600}
+        onAction={createProposal}>Analyze note</GlassActionButton>}
     </div>
-    <label className="screen-reader" htmlFor="assistant-note">What do you want to plan or report?</label>
-    <textarea id="assistant-note" rows={3} maxLength={3000} value={note}
-      placeholder={mode === 'morning' ? 'For example: Two LeetCode problems, an hour of placement study, and post on X.' : 'For example: I solved one problem today and finished the X post.'}
-      disabled={working} onChange={event => { setNote(event.target.value); setProposal(undefined) }} />
-    <p className="metadata assistant-privacy">{available
-      ? 'Your note and today’s task details will be sent to Gemini. Free-tier prompts may be used to improve Google products. Avoid sensitive details.'
-      : 'Gemini is disabled until its terms are confirmed for this personal-use app. You can continue planning manually.'}</p>
     {message && <p className="metadata" role="status">{message}</p>}
     {proposal && <div className="proposal-preview">
       <h3>{proposal.summary}</h3>
@@ -78,11 +84,9 @@ export function Assistant({ plan, propose, confirm }: AssistantProps) {
       {proposal.questions.length > 0 && <div className="proposal-questions"><p className="metadata">Clarify before applying</p><ul>{proposal.questions.map(question => <li key={question}>{question}</li>)}</ul><p className="metadata">Add the missing detail to your note and create a new proposal.</p></div>}
       <div className="proposal-actions">
         <GlassButton className="surface-control" disabled={working} onClick={() => setProposal(undefined)}>Discard</GlassButton>
-        <GlassButton material="tinted" className="primary-glass" icon={<Check />} iconPosition="start" disabled={working || proposal.questions.length > 0}
+        <GlassButton material="tinted" className="primary-glass" icon={<Check />} iconPosition="start" disabled={busy || working || proposal.questions.length > 0}
           onClick={() => void applyProposal()}>{working ? 'Saving…' : 'Apply reviewed changes'}</GlassButton>
       </div>
     </div>}
-    {!proposal && <GlassButton material="tinted" className="primary-glass" icon={<Sparkles />} iconPosition="start" disabled={!available || working || note.trim().length === 0}
-      onClick={() => void createProposal()}>{working ? 'Preparing…' : available ? 'Create proposal' : 'Gemini disabled'}</GlassButton>}
   </section>
 }

@@ -1,4 +1,5 @@
 import express from 'express'
+import { activityDays } from '../shared/progress.ts'
 import { z } from 'zod'
 import type { Request } from 'express'
 import { join } from 'node:path'
@@ -84,12 +85,13 @@ export function createApp(store: ReturnType<typeof openStore>, options: { origin
   })
 
   api.get('/progress', (req, res) => {
-    const end = z.iso.date().refine(date => date >= '0001-01-07').optional().safeParse(req.query.end)
+    const activity = req.query.range === 'activity'
+    const end = z.iso.date().refine(date => date >= (activity ? '0001-07-01' : '0001-01-07')).optional().safeParse(req.query.end)
     if (!end.success) {
-      res.status(400).json({ error: 'Choose a valid week.' })
+      res.status(400).json({ error: 'Choose a valid date range.' })
       return
     }
-    res.json(store.progress(res.locals.owner, end.data))
+    res.json(store.progress(res.locals.owner, end.data, undefined, activity ? activityDays : 7))
   })
 
   api.get('/routines', (_req, res) => {

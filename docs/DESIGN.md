@@ -8,24 +8,24 @@ Use solid surfaces for reading, typing, and charts. Reserve Liquid Glass for a s
 
 | Token | Light | Dark | Application |
 | --- | --- | --- | --- |
-| Website background / surface | `#F7F7F5` / `#FFFFFF` | `#171819` / `#222426` | Warm canvas with solid writing and reading surfaces. |
+| Website background / surface | `#FFFFFF` / `#FFFFFF` | `#141517` / `#1C1E22` | White canvas with a blue-gray dotted grid and solid reading surfaces. |
 | Phone background / surface | `#F2F2F7` / `#FFFFFF` | `#101012` / `#1C1C1F` | Cool canvas with grouped lists and form sheets. |
-| Primary / secondary text | `#202124` / `#5D626B` | `#F5F5F7` / `#B4B7BF` | Titles and task text / estimates, dates, and progress detail. |
+| Website primary / secondary text | `#171B22` / `#535E6E` | `#F5F5F7` / `#B8C2D1` | Titles and task text / estimates, dates, and progress detail. |
 | Accent | `#175CD3` | `#8AB4FF` | Active controls, selection, and keyboard focus. On solid accent fills use white text in light mode and dark ink in dark mode. |
-| Completion | `#24734D` | `#78D9A4` | Pair with a checkmark, count, or text label. |
-| Error / destructive | `#B42318` | `#FF9B93` | Pair with an explicit action or explanation. |
+| Website task completion | `#175CD3` | `#8AB4FF` | Pair with a checkmark, count, or text label. |
+| Website error / destructive | `#A52920` | `#FF9B93` | Pair with an explicit action or explanation. |
 
 Follow the device theme. Keep glass behind labels readable over the full scroll range. Use opaque controls when transparency is reduced or when the backdrop compromises contrast.
 
 ## Type and dimensions
 
-Use `system-ui, -apple-system, "Segoe UI", sans-serif`. Regular weight for reading, semibold for headings and the current task, tabular numerals for counts and durations. The values below are baseline CSS pixels; content and controls expand with text scaling.
+Use the device system font with San Francisco on Apple platforms and Segoe UI on Windows. Use regular weight for reading, semibold for headings and the current task, and tabular numerals for counts and durations. Content and controls expand with text scaling.
 
 | Element | Laptop website | Phone companion |
 | --- | --- | --- |
-| Page title | 36 px type / 42 px line | 32 / 38 |
-| Section heading | 20 / 26 | 20 / 26 |
-| Task text | 16 / 24 | 17 / 24 |
+| Page title | 36–52 px type with 1.08 line height | 32 / 38 |
+| Section heading | 21 / 26 | 20 / 26 |
+| Task text | 17 / 24 | 17 / 24 |
 | Metadata | 14 / 20 | 15 / 20 |
 | Actions | 16 / 24, 40 px toolbar controls | 17 / 22, 48 px touch targets |
 | Spacing | 8 px base, 32 px between sections, 16 px panel corners | 20 px outer margin, 12 px between groups, 18 px group corners, 24 px sheet top corners |
@@ -34,29 +34,20 @@ Use consistent line icons for actions and visible words for choices. Separate ad
 
 ## Website system
 
-### Today
+The approved desktop sketches define the layout. Use Apple’s light system background white (`#FFFFFF`) with blue-gray dots on a 20 px grid. Keep the dots visible in margins and open space and use solid white under text. Keep `#175CD3` for actions and selection. Dark appearance follows the same layout. [Apple system background](https://developer.apple.com/documentation/uikit/uicolor/systembackground)
 
-Place the glass **Today / Progress** switch in the top bar. Use a wide planning column and a narrower weekly summary. At narrow laptop widths, move the summary beneath the date as a compact line. Keep the weekly snapshot visible on the initial visit.
+A folded checkmark, centered **Today / Progress / Settings** tabs, a goal streak shortcut and Sign out form the shared header.
 
-| State | Composition and action |
+| View | Layout and behavior |
 | --- | --- |
-| Morning | Date, streak and weekly snapshot, a multiline field labeled “What do you want to get done today?”, the tinted **Organize my day** button, and manual entry beside it. |
-| Generating | Keep the note visible. Change the main action to **Organizing…** and prevent repeat submission. On failure, preserve the note and offer retry or manual entry. |
-| Preview | Show ordered tasks with editable durations, available time, planned total, and any overage. Label optional items. **Accept plan** commits the preview. |
-| Accepted | Collapse the composer and put the list first. Mark the first unfinished task with a narrow accent and **Up next**. Show partial quantities and estimates directly in the row. |
-| Evening | **Update my day** opens a recap field. Preview changes such as **LeetCode 1/2 → 2/2** before confirmation. |
+| Today, empty | Date and Today heading above a wide Gemini note field alongside Manual entry. Show AI availability beside the composer. |
+| Today, with tasks | Completion count, Manual entry and AI entry above one ruled checklist. Place the focus timer at right. Keep the daily goal, budget and plan acceptance under Plan details. |
+| AI entry | Morning plan and evening recap share a composer. Give analysis and review distinct states. Keep drafts on errors and require confirmation. |
+| Focus timer | Choose a task and duration. Start, pause, resume and reset. Announce completion in the app and offer a browser notification with permission. |
+| Progress | Four metrics above a 26-week activity calendar. Blue intensity tracks finished tasks. Selecting a day reveals its saved outcomes and partial quantities. Task totals cover the displayed range and streaks cover all saved goal days. |
+| Settings | One list for routines and Gemini availability. |
 
-### Progress
-
-Show one seven-day chart with selectable days, a streak, and weekly consistency. Selecting a day reveals the underlying outcomes, including partial progress. Keep the date, value, and selected state readable by keyboard and in text. On a new account, display a neutral empty state explaining that completed work will appear here.
-
-The chart shows completed task counts and keeps each day selectable, including days with zero completed tasks. The outcomes panel shows the selected day’s goal and task counts. Arrow controls move between seven-day windows. On Today, the sidebar shows the latest goal days, current streak, and a goal selector for required tasks. The Routines dialog edits the schedule and defaults used to create future tasks.
-
-### Repository component choices
-
-Use **GlassTabs** for view switching, **GlassActionButton** for the prominent Gemini action, and **GlassDropdownMenu** for occasional row actions. Keep the writing surface, chart, and task rows plain. Reordering is available by keyboard through **Move up** and **Move down**. [Tabs](https://liquidglass.onemorethink.dev/docs/tabs) · [Action button](https://liquidglass.onemorethink.dev/docs/action-button) · [Dropdown menu](https://liquidglass.onemorethink.dev/docs/dropdown-menu)
-
-Phase 2 uses **GlassButton** for Add task, Accept plan, sign-in, sign-out, and undo. **GlassDropdownMenu** holds editing, ordering, and deletion. The frosted top bar frames a solid task list and time budget. The task editor uses a native dialog for keyboard focus and Escape. The Liquid Glass button and dropdown sources come from the project’s component registry and carry its MIT notice in `src/vendor/liquid-glass/LICENSE`. [Button](https://liquidglass.onemorethink.dev/docs/button) · [Registry documentation](https://liquidglass.onemorethink.dev/docs/installation)
+Use registry GlassTabs for navigation and AI modes, GlassButton for short actions, GlassDropdownMenu for task menus, GlassActionButton for AI analysis, GlassDialog for manual entry and routines, GlassBadge for Gemini status, and Switch for timer notifications. The registry source and its MIT notice live in `src/vendor/liquid-glass`. Use the components’ press, selection and loading animations. Honor reduced motion and reduced transparency. [Liquid Glass registry](https://liquidglass.onemorethink.dev/docs/installation)
 
 ## Phone system
 

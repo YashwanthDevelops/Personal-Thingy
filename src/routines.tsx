@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Plus, X } from 'lucide-react'
 import type { DailyPlan } from '../shared/plan.ts'
@@ -6,6 +6,7 @@ import { minutesLimit, quantityLimit, taskTitleLimit } from '../shared/plan.ts'
 import type { Routine } from '../shared/routines.ts'
 import { formatError, request } from './api.ts'
 import { GlassButton } from './vendor/liquid-glass/glass-button.tsx'
+import { GlassDialog, GlassDialogContent, GlassDialogTitle } from './vendor/liquid-glass/glass-dialog.tsx'
 
 function newRoutine(): Routine {
   return { id: crypto.randomUUID(), title: '', schedule: 'daily', kind: 'task', targetQuantity: 1,
@@ -13,19 +14,11 @@ function newRoutine(): Routine {
 }
 
 export function Routines({ close, updatePlan }: { close: () => void; updatePlan: (plan: DailyPlan) => void }) {
-  const dialog = useRef<HTMLDialogElement>(null)
   const [routines, setRoutines] = useState<Routine[]>()
   const [draft, setDraft] = useState<Routine>()
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [attempt, setAttempt] = useState(0)
-
-  useEffect(() => {
-    const element = dialog.current
-    if (!element) return
-    element.showModal()
-    return () => element.close()
-  }, [])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -57,10 +50,10 @@ export function Routines({ close, updatePlan }: { close: () => void; updatePlan:
     void save('routines/save', draft)
   }
 
-  return <dialog className="editor routine-dialog" ref={dialog} aria-labelledby="routines-heading"
-    onCancel={event => { event.preventDefault(); if (!busy) close() }}>
+  return <GlassDialog open onOpenChange={open => { if (!open && !busy) close() }}>
+    <GlassDialogContent className="task-pane" tint={0.94}>
     <div className="routine-body">
-      <div className="editor-heading"><h2 id="routines-heading">Routines</h2>
+      <div className="editor-heading"><GlassDialogTitle>Routines</GlassDialogTitle>
         <button type="button" className="icon-button" aria-label="Close routines" disabled={busy} onClick={close}><X /></button></div>
       {error && <p role="alert" className="error">{error}</p>}
       {draft ? <form onSubmit={submit}>
@@ -90,7 +83,7 @@ export function Routines({ close, updatePlan }: { close: () => void; updatePlan:
         <label className="check-label"><input type="checkbox" checked={draft.enabled} disabled={busy}
           onChange={event => setDraft({ ...draft, enabled: event.target.checked })} /> Active</label>
         <div className="editor-footer">
-          <button type="button" className="quiet-button" disabled={busy} onClick={() => { setDraft(undefined); setError('') }}>Cancel</button>
+          <GlassButton type="button" className="surface-control" disabled={busy} onClick={() => { setDraft(undefined); setError('') }}>Cancel</GlassButton>
           <GlassButton type="submit" material="tinted" className="primary-glass" disabled={busy || !draft.title.trim()}>Save routine</GlassButton>
         </div>
       </form> : <>
@@ -102,7 +95,7 @@ export function Routines({ close, updatePlan }: { close: () => void; updatePlan:
               {routine.optional ? ' · Optional' : ''}{routine.targetQuantity > 1 ? ` · Target ${routine.targetQuantity}` : ''}</span>
           </button></li>)}
         </ul> : <p className="metadata">Add your own routine or start with your placement, project, and publishing tasks.</p>
-          : error ? <button type="button" className="quiet-button" onClick={() => { setError(''); setAttempt(value => value + 1) }}>Retry</button>
+          : error ? <GlassButton type="button" className="surface-control" onClick={() => { setError(''); setAttempt(value => value + 1) }}>Retry</GlassButton>
           : <p role="status" className="metadata">Loading routines…</p>}
         {routines && <div className="routine-actions">
           <GlassButton material="tinted" className="primary-glass" icon={<Plus />} iconPosition="start" disabled={busy}
@@ -112,5 +105,6 @@ export function Routines({ close, updatePlan }: { close: () => void; updatePlan:
         </div>}
       </>}
     </div>
-  </dialog>
+    </GlassDialogContent>
+  </GlassDialog>
 }

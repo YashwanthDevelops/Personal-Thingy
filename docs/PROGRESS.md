@@ -68,6 +68,12 @@ The source compiled and the production website built successfully with `npm run 
 
 External release is waiting for Render account access and approval of the recurring price. The prepared service is estimated at $7/month compute plus $0.25/month for its 1 GB persistent disk, before tax; see [deployment details](DEPLOYMENT.md). Docker is not installed on this machine, so the container image itself has not been built locally.
 
+### Website redesign
+
+The approved desktop layout is implemented. Today switches from the note composer to the checklist and focus timer as tasks are added. Progress shows a 26-week activity calendar with selectable daily outcomes. Settings gives access to routines and shows Gemini availability. The [design specification](DESIGN.md) records the dotted canvas, color palette, and Liquid Glass components.
+
+The production build passed. A local Chrome review covered manual entry, partial counts, the timer controls, keyboard date selection, routines, and a narrow layout in dark mode with reduced motion. Simulated Gemini responses covered loading, review, and draft recovery after an error.
+
 ### Remaining checks
 
 - [ ] Reopening Today or mentioning a saved routine twice creates one task for that day.

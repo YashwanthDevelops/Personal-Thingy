@@ -3,26 +3,41 @@ import type { FormEvent } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { DailyPlan } from '../shared/plan.ts'
 import type { PlannerProposal } from '../shared/proposals.ts'
-import { LogOut } from 'lucide-react'
+import { Check, ChevronRight, Flame, Repeat2 } from 'lucide-react'
 import { Today } from './today.tsx'
 import { ApiError, formatError, request } from './api.ts'
-import { Progress, useWeeklyProgress, WeeklySnapshot } from './progress.tsx'
+import { Progress, useProgress } from './progress.tsx'
 import { Routines } from './routines.tsx'
 import { GlassButton } from './vendor/liquid-glass/glass-button.tsx'
 import { GlassTabs } from './vendor/liquid-glass/glass-tabs.tsx'
+import { GlassBadge } from './vendor/liquid-glass/glass-badge.tsx'
 import './styles.css'
 
-const views = [{ value: 'today', label: 'Today' }, { value: 'progress', label: 'Progress' }] as const
+const views = [
+  { value: 'today', label: 'Today' }, { value: 'progress', label: 'Progress' }, { value: 'settings', label: 'Settings' },
+] as const
 
 function App() {
   const [plan, setPlan] = useState<DailyPlan | null>()
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [view, setView] = useState<'today' | 'progress'>('today')
+  const [view, setView] = useState<(typeof views)[number]['value']>('today')
   const [routinesOpen, setRoutinesOpen] = useState(false)
+  const [aiAvailable, setAiAvailable] = useState<boolean>()
   const activeRequest = useRef(false)
-  const weeklyProgress = useWeeklyProgress(plan)
+  const progress = useProgress(plan)
+  const planId = plan?.id
+
+  useEffect(() => {
+    if (!planId) return
+    const controller = new AbortController()
+    request('ai/status', undefined, controller.signal)
+      .then(response => response.json() as Promise<{ enabled: boolean }>)
+      .then(({ enabled }) => { if (!controller.signal.aborted) setAiAvailable(enabled) })
+      .catch(() => { if (!controller.signal.aborted) setAiAvailable(false) })
+    return () => controller.abort()
+  }, [planId])
 
   async function loadToday() {
     try {
@@ -77,6 +92,7 @@ function App() {
       setPlan(null)
       setView('today')
       setRoutinesOpen(false)
+      setAiAvailable(undefined)
     })
   }
 
@@ -111,15 +127,22 @@ function App() {
   return (
     <>
       <header className="topbar">
-        <span className="brand"><span className="brand-mark" aria-hidden="true">✓</span> Personal Thingy</span>
+        <span className="brand"><span className="brand-mark" aria-hidden="true"><Check size={19} strokeWidth={3} /></span> Personal Thingy</span>
         {plan && <GlassTabs aria-label="Planner view" options={views} value={view} onValueChange={setView}
           className="planner-tabs" highlightClassName="planner-highlight" />}
-        {plan && <GlassButton className="surface-control" icon={<LogOut />} iconPosition="start"
-          tempo="quick" disabled={busy} onClick={signOut}>Sign out</GlassButton>}
+        {plan && <div className="topbar-actions">
+          {progress.report && <GlassButton className="surface-control streak-button" size="sm" icon={<Flame />}
+            aria-label={`View current streak of ${progress.report.currentStreak} days`} iconPosition="start"
+            tempo="quick" onClick={() => setView('progress')}>
+            {progress.report.currentStreak} {progress.report.currentStreak === 1 ? 'day' : 'days'}
+          </GlassButton>}
+          <GlassButton className="surface-control sign-out" size="sm" tempo="quick" disabled={busy} onClick={signOut}>Sign out</GlassButton>
+        </div>}
       </header>
       {plan === undefined ? (
         <main className="page">
-          {error ? <><p role="alert">{error}</p><button onClick={() => void refresh()}>Retry</button></> : <p role="status">Opening your planner…</p>}
+          {error ? <><p className="message error" role="alert">{error}</p><GlassButton className="surface-control" onClick={() => void refresh()}>Retry</GlassButton></>
+            : <p className="metadata" role="status">Opening your planner…</p>}
         </main>
       ) : plan === null ? (
         <main className="sign-in">
@@ -142,12 +165,27 @@ function App() {
       ) : (
         <>
           <div hidden={view !== 'today'}>
-            <Today plan={plan} busy={busy} error={error} clearError={() => setError('')} save={save}
-              openRoutines={() => setRoutinesOpen(true)}
-              snapshot={<WeeklySnapshot report={weeklyProgress} open={() => setView('progress')} />}
+            <Today key={plan.id} plan={plan} busy={busy} error={error} clearError={() => setError('')} save={save}
+              aiAvailable={aiAvailable}
               propose={propose} confirmProposal={confirmProposal} />
           </div>
-          {view === 'progress' && <Progress plan={plan} current={weeklyProgress} />}
+          {view === 'progress' && <Progress plan={plan} current={progress} />}
+          {view === 'settings' && <main className="page settings-page">
+            <header className="day-heading"><h1>Settings</h1></header>
+            <div className="settings-list">
+              <section>
+                <div><h2>Routines</h2><p className="metadata">Choose the tasks that repeat on Today.</p></div>
+                <GlassButton className="surface-control" icon={<Repeat2 />} iconPosition="start" tempo="quick"
+                  disabled={busy} onClick={() => setRoutinesOpen(true)}>Manage routines <ChevronRight size={14} /></GlassButton>
+              </section>
+              <section>
+                <div><h2>Gemini</h2><p className="metadata">Creates task and recap suggestions for you to review.</p></div>
+                <GlassBadge className="provider-badge" dotColor={aiAvailable ? '#175cd3' : undefined}>
+                  {aiAvailable === undefined ? 'Checking…' : aiAvailable ? 'Available' : 'Off'}
+                </GlassBadge>
+              </section>
+            </div>
+          </main>}
           {routinesOpen && <Routines close={() => setRoutinesOpen(false)} updatePlan={setPlan} />}
         </>
       )}

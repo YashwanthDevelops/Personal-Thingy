@@ -1,111 +1,138 @@
-import { useEffect, useState } from 'react'
-import { ArrowDownRight, ArrowLeft, ArrowRight, Check, Flame } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import type { KeyboardEvent } from 'react'
+import { ArrowLeft, ArrowRight, Check } from 'lucide-react'
 import type { DailyPlan } from '../shared/plan.ts'
-import { shiftDate } from '../shared/progress.ts'
-import type { WeeklyProgress } from '../shared/progress.ts'
+import { activityDays, shiftDate } from '../shared/progress.ts'
+import type { ActivityProgress } from '../shared/progress.ts'
 import { formatError, request } from './api.ts'
 import { GlassButton } from './vendor/liquid-glass/glass-button.tsx'
 
-const shortDay = new Intl.DateTimeFormat(undefined, { weekday: 'short', timeZone: 'UTC' })
 const shortDate = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' })
+const monthName = new Intl.DateTimeFormat(undefined, { month: 'short', timeZone: 'UTC' })
 const fullDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'full', timeZone: 'UTC' })
+const dayLabel = (count: number) => `${count} ${count === 1 ? 'day' : 'days'}`
 
-export function useWeeklyProgress(plan: DailyPlan | null | undefined, end?: string) {
-  const [result, setResult] = useState<{ week?: WeeklyProgress; error?: string }>()
+export function useProgress(plan: DailyPlan | null | undefined, end?: string) {
+  const [result, setResult] = useState<{ report?: ActivityProgress; error?: string }>()
   const [attempt, setAttempt] = useState(0)
   const retry = () => { setResult(undefined); setAttempt(value => value + 1) }
+
   useEffect(() => {
     if (!plan) return
     const controller = new AbortController()
-    const query = end ? `?end=${encodeURIComponent(end)}` : ''
-    request(`progress${query}`, undefined, controller.signal).then(response => response.json() as Promise<WeeklyProgress>)
-      .then(week => { if (!controller.signal.aborted) setResult({ week }) })
+    const query = new URLSearchParams({ range: 'activity' })
+    if (end) query.set('end', end)
+    request(`progress?${query}`, undefined, controller.signal)
+      .then(response => response.json() as Promise<ActivityProgress>)
+      .then(report => { if (!controller.signal.aborted) setResult({ report }) })
       .catch(error => { if (!controller.signal.aborted) setResult({ error: formatError(error) }) })
     return () => controller.abort()
   }, [plan, end, attempt])
+
   return { ...result, retry }
 }
 
-type WeeklyResult = ReturnType<typeof useWeeklyProgress>
+type ProgressResult = ReturnType<typeof useProgress>
 
-export function WeeklySnapshot({ report, open }: { report: WeeklyResult; open: () => void }) {
-  return <section className="surface snapshot" aria-labelledby="snapshot-heading">
-    <div className="snapshot-heading">
-      <h2 id="snapshot-heading">Last 7 days</h2>
-      <button type="button" className="icon-button" aria-label="Open Progress" onClick={open}><ArrowDownRight size={18} /></button>
-    </div>
-    {report.week ? <>
-      <p className="snapshot-count"><strong>{report.week.goalsMet}/7</strong> goal days</p>
-      <div className="snapshot-days" aria-hidden="true">
-        {report.week.days.map(day => <span key={day.date} data-met={day.goalMet} />)}
-      </div>
-      <p className="metadata"><Flame size={15} /> {report.week.currentStreak}-day streak</p>
-    </> : <p className="metadata">{report.error ?? 'Loading progress…'}</p>}
-  </section>
-}
-
-export function Progress({ plan, current }: { plan: DailyPlan; current: WeeklyResult }) {
+export function Progress({ plan, current }: { plan: DailyPlan; current: ProgressResult }) {
   const [end, setEnd] = useState<string>()
   const [selected, select] = useState<string>()
-  const history = useWeeklyProgress(end ? plan : null, end)
-  const report = end ? history : current
-  const week = end && report.week?.end !== end ? undefined : report.week
-  const day = week?.days.find(item => item.date === selected) ?? week?.days.at(-1)
-  const peak = Math.max(1, ...(week?.days.map(item => item.completed) ?? []))
+  const historical = useProgress(end ? plan : null, end)
+  const result = end ? historical : current
+  const report = result.report?.end === (end ?? plan.localDate) ? result.report : undefined
+  const days = report?.days ?? []
+  const day = days.find(item => item.date === selected) ?? days.at(-1)
+  const total = days.reduce((sum, item) => sum + item.outcomes.length, 0)
+  const offset = days.length ? new Date(days[0].date).getUTCDay() : 0
+  const columns = Math.ceil((days.length + offset) / 7)
+  const focusGroup = useRef<HTMLDivElement>(null)
+  const months = new Map<number, string>()
+  days.forEach(({ date }, index) => {
+    if (index === 0 || date.endsWith('-01')) {
+      months.set(Math.floor((index + offset) / 7), monthName.format(new Date(date)))
+    }
+  })
 
   function navigate(date?: string) {
     setEnd(date)
     select(undefined)
   }
 
-  return <main className="page">
-    <header className="day-heading"><p className="date">Daily outcomes</p><h1>Progress</h1></header>
-    {!week ? <div className="surface progress-loading">
-      {report.error ? <><p className="error" role="alert">{report.error}</p><button className="quiet-button" onClick={report.retry}>Retry</button></>
+  function moveSelection(event: KeyboardEvent<HTMLButtonElement>, index: number) {
+    const offset = { ArrowUp: -1, ArrowDown: 1, ArrowLeft: -7, ArrowRight: 7 }[event.key]
+    if (offset === undefined && event.key !== 'Home' && event.key !== 'End') return
+    event.preventDefault()
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? days.length - 1
+      : Math.max(0, Math.min(days.length - 1, index + (offset ?? 0)))
+    focusGroup.current?.querySelectorAll('button')[next]?.focus()
+    select(days[next].date)
+  }
+
+  return <main className="page progress-page">
+    <header className="day-heading"><h1>Progress</h1></header>
+    {!report ? <div className="surface progress-loading">
+      {result.error ? <><p className="error" role="alert">{result.error}</p><GlassButton onClick={result.retry}>Retry</GlassButton></>
         : <p className="metadata" role="status">Loading progress…</p>}
     </div> : <>
       <dl className="progress-metrics">
-        <div className="surface"><dt>Tasks completed</dt><dd>{week.completedTasks}</dd></div>
-        <div className="surface"><dt>Goal days in view</dt><dd>{week.goalsMet}<span> / 7</span></dd></div>
-        <div className="surface"><dt>Current streak</dt><dd>{week.currentStreak}<span> {week.currentStreak === 1 ? 'day' : 'days'}</span></dd></div>
+        <div><dt>Tasks completed</dt><dd>{report.completedTasks}</dd></div>
+        <div><dt>Completion rate</dt><dd>{total ? `${Math.round(report.completedTasks / total * 100)}%` : '—'}</dd></div>
+        <div><dt>Longest streak</dt><dd>{dayLabel(report.longestStreak)}</dd></div>
+        <div><dt>Current streak</dt><dd>{dayLabel(report.currentStreak)}</dd></div>
       </dl>
       <div className="progress-grid">
-        <section className="surface progress-panel" aria-labelledby="chart-heading">
+        <section className="activity" aria-labelledby="chart-heading">
           <div className="section-heading">
-            <div><h2 id="chart-heading">Tasks completed</h2>
-              <p className="metadata">{shortDate.format(new Date(week.days[0].date))} – {shortDate.format(new Date(week.end))}</p></div>
+            <div><h2 id="chart-heading">Activity</h2>
+              <p className="metadata">{shortDate.format(new Date(days[0].date))} – {shortDate.format(new Date(report.end))}</p></div>
             <div className="week-controls">
-              <GlassButton className="surface-control week-arrow" size="sm" aria-label="Previous week" disabled={!week.hasEarlier}
-                onClick={() => navigate(shiftDate(week.end, -7))}><ArrowLeft /></GlassButton>
-              <GlassButton className="surface-control week-arrow" size="sm" aria-label="Next week" disabled={!end}
-                onClick={() => { const next = shiftDate(week.end, 7); navigate(next < week.today ? next : undefined) }}><ArrowRight /></GlassButton>
+              <GlassButton className="surface-control week-arrow" size="sm" aria-label="Earlier activity" disabled={!report.hasEarlier}
+                onClick={() => navigate(shiftDate(report.end, -activityDays))}><ArrowLeft /></GlassButton>
+              <GlassButton className="surface-control week-arrow" size="sm" aria-label="Later activity" disabled={!end}
+                onClick={() => { const next = shiftDate(report.end, activityDays); navigate(next < report.today ? next : undefined) }}><ArrowRight /></GlassButton>
             </div>
           </div>
-          <div className="week-chart" role="group" aria-label="Select a day to show outcomes">
-            {week.days.map(item => <button type="button" key={item.date} className="day-bar" aria-pressed={item.date === day?.date}
-              aria-label={`${fullDate.format(new Date(item.date))}, ${item.completed} tasks completed`} onClick={() => select(item.date)}>
-              <span className="bar-well" aria-hidden="true">
-                <span className="bar-fill" style={{ height: `${item.completed / peak * 100}%` }} />
-              </span>
-              <strong aria-hidden="true">{item.completed}</strong>
-              <span aria-hidden="true">{shortDay.format(new Date(item.date))}</span>
-            </button>)}
+          <div className="activity-scroll">
+            <div className="activity-layout">
+              <div className="activity-weekdays metadata" aria-hidden="true"><span>Mon</span><span>Wed</span><span>Fri</span></div>
+              <div className="activity-calendar" style={{ gridTemplateColumns: `repeat(${columns}, minmax(13px, 1fr))` }}>
+                {Array.from(months, ([column, label]) =>
+                  <span className="activity-month metadata" key={column} style={{ gridColumn: column + 1 }}>{label}</span>)}
+                <div ref={focusGroup} className="activity-dates" role="group" aria-label="Daily activity. Use arrow keys to select a date.">
+                  {days.map((item, index) => {
+                    const cell = index + offset
+                    const label = `${fullDate.format(new Date(item.date))}, ${item.completed} of ${item.outcomes.length} complete`
+                    return <button key={item.date} type="button" className="activity-day"
+                      style={{ gridColumn: Math.floor(cell / 7) + 1, gridRow: cell % 7 + 2 }}
+                      data-level={Math.min(item.completed, 4)} title={label} aria-label={label}
+                      aria-pressed={day?.date === item.date} tabIndex={day?.date === item.date ? 0 : -1}
+                      onKeyDown={event => moveSelection(event, index)} onClick={() => select(item.date)} />
+                  })}
+                </div>
+              </div>
+            </div>
+          </div>
+          <div className="activity-legend metadata" aria-label="Darker blue means more completed tasks">
+            Less{[0, 1, 2, 3, 4].map(level => <span key={level} className="activity-day" data-level={level} aria-hidden="true" />)}More
           </div>
         </section>
-        {day && <section className="surface progress-panel" aria-labelledby="outcomes-heading">
+        {day && <section className="day-outcomes" aria-labelledby="outcomes-heading" aria-live="polite">
           <h2 id="outcomes-heading">{fullDate.format(new Date(day.date))}</h2>
+          <p className="metadata">{day.completed} of {day.outcomes.length} complete</p>
           {day.goal && <p className="goal-outcome metadata">
             {day.goalMet && <Check size={16} />} Goal {day.goalMet ? 'met' : 'incomplete'} · {day.goal.title} {day.goal.amount}/{day.goal.target}
           </p>}
           {day.outcomes.length === 0 ? <p className="metadata outcomes-empty">No tasks recorded for this day.</p>
-            : <ul className="outcomes">{day.outcomes.map(task => <li key={task.id}>
-              <div><strong>{task.title}</strong>
-                {task.optional && <span className="metadata">Optional</span>}
-                {task.nextStep && <p className="metadata">{task.nextStep}</p>}</div>
-              <span className={task.completedQuantity >= task.targetQuantity ? 'outcome-done' : 'metadata'}>
-                {task.targetQuantity > 1 ? `${task.completedQuantity}/${task.targetQuantity}` : task.completedQuantity ? 'Done' : 'Pending'}
-              </span>
-            </li>)}</ul>}
+            : <ul className="outcomes">{day.outcomes.map(task => {
+              const done = task.completedQuantity >= task.targetQuantity
+              return <li key={task.id}>
+                <span className="outcome-check" data-done={done} aria-hidden="true">{done && <Check size={12} />}</span>
+                <div><strong>{task.title}</strong>
+                  {task.optional && <span className="metadata">Optional</span>}
+                  {task.nextStep && <p className="metadata">{task.nextStep}</p>}</div>
+                <span className="metadata">{task.targetQuantity > 1 ? `${task.completedQuantity}/${task.targetQuantity}` : done ? 'Done' : 'Pending'}</span>
+              </li>
+            })}</ul>}
         </section>}
       </div>
     </>}

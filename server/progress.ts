@@ -1,9 +1,9 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { shiftDate } from '../shared/progress.ts'
-import type { Outcome, ProgressDay, WeeklyProgress } from '../shared/progress.ts'
+import type { ActivityProgress, Outcome, ProgressDay } from '../shared/progress.ts'
 
-export function readProgress(db: DatabaseSync, ownerId: string, today: string, end: string): WeeklyProgress {
-  const start = shiftDate(end, -6)
+export function readProgress(db: DatabaseSync, ownerId: string, today: string, end: string, length = 7): ActivityProgress {
+  const start = shiftDate(end, 1 - length)
   const dates = db.prepare(`
     SELECT local_date AS date FROM daily_plans
     JOIN tasks ON tasks.id = daily_plans.commitment AND tasks.plan_id = daily_plans.id
@@ -18,6 +18,14 @@ export function readProgress(db: DatabaseSync, ownerId: string, today: string, e
     currentStreak += 1
     expected = shiftDate(expected, -1)
   }
+  let longestStreak = 0
+  let run = 0
+  let previous: string | undefined
+  for (const { date } of dates) {
+    run = previous && date === shiftDate(previous, -1) ? run + 1 : 1
+    longestStreak = Math.max(longestStreak, run)
+    previous = date
+  }
 
   const rows = db.prepare(`
     SELECT local_date AS date, tasks.id, tasks.title, target_quantity AS targetQuantity,
@@ -30,7 +38,7 @@ export function readProgress(db: DatabaseSync, ownerId: string, today: string, e
     date: string; optional: number; commitment: string | null; commitmentTarget: number | null
   })[]
 
-  const days: ProgressDay[] = Array.from({ length: 7 }, (_, index) => ({
+  const days: ProgressDay[] = Array.from({ length }, (_, index) => ({
     date: shiftDate(start, index), outcomes: [], completed: 0, goal: null, goalMet: false,
   }))
   const byDate = new Map(days.map(day => [day.date, day]))
@@ -49,7 +57,7 @@ export function readProgress(db: DatabaseSync, ownerId: string, today: string, e
     WHERE owner_id = ? AND local_date < ? AND tasks.deleted = 0 LIMIT 1
   `).get(ownerId, start)
   return {
-    today, end, days, currentStreak, hasEarlier: Boolean(hasEarlier),
+    today, end, days, currentStreak, longestStreak, hasEarlier: Boolean(hasEarlier),
     goalsMet: days.filter(day => day.goalMet).length,
     completedTasks: days.reduce((total, day) => total + day.completed, 0),
   }

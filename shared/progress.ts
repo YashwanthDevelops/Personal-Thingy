@@ -30,3 +30,9 @@ export interface WeeklyProgress {
   completedTasks: number
   hasEarlier: boolean
 }
+
+export interface ActivityProgress extends WeeklyProgress {
+  longestStreak: number
+}
+
+export const activityDays = 26 * 7

@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import type { FormEvent, ReactNode } from 'react'
-import { ArrowDown, ArrowUp, Check, Clock3, Ellipsis, Minus, Pencil, Plus, Repeat2, Trash2, Undo2 } from 'lucide-react'
+import type { FormEvent } from 'react'
+import { ArrowDown, ArrowUp, Check, Clock3, Ellipsis, Minus, Pencil, Plus, Sparkles, Trash2, Undo2 } from 'lucide-react'
 import { minutesLimit, planTime } from '../shared/plan.ts'
 import type { DailyPlan, Task, TaskDetails } from '../shared/plan.ts'
 import type { PlanChange } from '../server/changes.ts'
 import { TaskEditor } from './task-editor.tsx'
 import { Assistant } from './assistant.tsx'
+import { FocusTimer } from './focus-timer.tsx'
 import type { PlannerProposal } from '../shared/proposals.ts'
 import { GlassButton } from './vendor/liquid-glass/glass-button.tsx'
 import { GlassDropdownMenu, GlassDropdownMenuContent, GlassDropdownMenuItem, GlassDropdownMenuSeparator, GlassDropdownMenuTrigger } from './vendor/liquid-glass/glass-dropdown-menu.tsx'
@@ -18,17 +19,17 @@ interface TodayProps {
   error: string
   clearError: () => void
   save: (path: string, body: object) => Promise<boolean>
-  openRoutines: () => void
-  snapshot: ReactNode
+  aiAvailable?: boolean
   propose: (mode: 'morning' | 'recap', note: string) => Promise<PlannerProposal | undefined>
   confirmProposal: (id: string) => Promise<boolean>
 }
 
-export function Today({ plan, busy, error, clearError, save, openRoutines, snapshot, propose, confirmProposal }: TodayProps) {
+export function Today({ plan, busy, error, clearError, save, aiAvailable, propose, confirmProposal }: TodayProps) {
   const [budgetInput, setBudgetInput] = useState<string>()
   const [editor, setEditor] = useState<{ mode: 'new' | 'edit'; id: string }>()
   const [deleted, setDeleted] = useState<Task>()
   const [notice, setNotice] = useState('')
+  const [assistantOpen, setAssistantOpen] = useState(false)
   const nextRow = useRef<HTMLLIElement>(null)
   const openedPlan = useRef('')
   const { tasks, availableMinutes, accepted } = plan
@@ -41,6 +42,7 @@ export function Today({ plan, busy, error, clearError, save, openRoutines, snaps
   const availability = budgetInput ?? String(availableMinutes ?? '')
   const required = tasks.filter(task => !task.optional)
   const goal = required.find(task => task.id === plan.commitment)
+  const hasTasks = tasks.length > 0
 
   useEffect(() => {
     if (openedPlan.current === plan.id) return
@@ -98,6 +100,9 @@ export function Today({ plan, busy, error, clearError, save, openRoutines, snaps
   const percentage = availableMinutes
     ? Math.min(100, (planned / availableMinutes) * 100)
     : Number(planned > 0 && availableMinutes !== null) * 100
+  const manualEntry = <GlassButton material={aiAvailable ? 'clear' : 'tinted'}
+    className={aiAvailable ? 'surface-control' : 'primary-glass'} icon={<Plus />} iconPosition="start" tempo="quick"
+    disabled={busy} onClick={() => openEditor()}>Manual entry</GlassButton>
 
   return (
     <main className="page workspace">
@@ -106,22 +111,24 @@ export function Today({ plan, busy, error, clearError, save, openRoutines, snaps
         <h1>Today</h1>
       </header>
       {error && !editor && <p className="message error" role="alert">{error}</p>}
-      <div className="workspace-grid">
-        <section aria-labelledby="tasks-heading">
+      {hasTasks && (
           <div className="section-heading">
-            <div>
-              <h2 id="tasks-heading">Tasks</h2>
-              <p className="metadata">{completed} of {tasks.length} complete</p>
-            </div>
+            <p className="metadata">{completed} of {tasks.length} complete</p>
             <div className="task-actions">
-              <GlassButton className="surface-control" icon={<Repeat2 />} iconPosition="start" tempo="quick"
-                disabled={busy} onClick={openRoutines}>Routines</GlassButton>
-              <GlassButton material="tinted" className="primary-glass" icon={<Plus />} iconPosition="start" tempo="quick"
-                disabled={busy} onClick={() => openEditor()}>Add task</GlassButton>
+              {manualEntry}
+              <GlassButton className="surface-control" icon={<Sparkles />} iconPosition="start" tempo="quick"
+                disabled={busy} aria-expanded={assistantOpen} aria-controls="today-assistant"
+                onClick={() => { clearError(); setAssistantOpen(value => !value) }}>AI entry</GlassButton>
             </div>
           </div>
-          <div className="surface task-panel">
-            {tasks.length === 0 ? <p className="empty">Add a task to start planning your day.</p> : (
+      )}
+      <div id="today-assistant" hidden={hasTasks && !assistantOpen}>
+        <Assistant plan={plan} propose={propose} confirm={confirmProposal} available={aiAvailable} busy={busy}
+          manualEntry={hasTasks ? undefined : manualEntry} />
+      </div>
+      {hasTasks && <div className="workspace-grid">
+        <section aria-label="Today’s tasks">
+          <div className="task-panel">
               <ul className="tasks">
                 {tasks.map((task, index) => {
                   const done = task.status === 'done'
@@ -131,8 +138,8 @@ export function Today({ plan, busy, error, clearError, save, openRoutines, snaps
                     neighborId: neighbor.id, direction }, `Task moved ${direction}.`)
                   return (
                     <li ref={next?.id === task.id ? nextRow : undefined}
-                      className={`task-row${next?.id === task.id ? ' up-next' : ''}`} key={task.id}>
-                      <button className="task-check" type="button" aria-label={`Complete ${task.title}`} aria-pressed={done}
+                      className={`task-row${next?.id === task.id ? ' up-next' : ''}${done ? ' task-done' : ''}`} key={task.id}>
+                      <button className="task-check" type="button" aria-label={`${done ? 'Reopen' : 'Complete'} ${task.title}`} aria-pressed={done}
                         disabled={busy} onClick={() => progress(done ? 0 : task.targetQuantity)}>
                         {done && <Check size={15} strokeWidth={2.8} />}
                       </button>
@@ -168,18 +175,13 @@ export function Today({ plan, busy, error, clearError, save, openRoutines, snaps
                   )
                 })}
               </ul>
-            )}
           </div>
-          {deleted && <div className="undo-bar">
-            <p role="status">Task deleted.</p>
-            <GlassButton className="surface-control" size="sm" icon={<Undo2 />} iconPosition="start" disabled={busy}
-              onClick={() => void undo()}>Undo</GlassButton>
-          </div>}
-          <p className="screen-reader" role="status">{notice}</p>
         </section>
         <aside className="today-side" aria-label="Daily planning summary">
-          {snapshot}
-          {required.length > 0 && <section className="surface goal-card" aria-labelledby="goal-heading">
+          <FocusTimer tasks={tasks} next={next} />
+          <details className="plan-details">
+          <summary>Plan details</summary>
+          {required.length > 0 && <section className="goal-card" aria-labelledby="goal-heading">
             <h2 id="goal-heading">Daily goal</h2>
             <select aria-label="Daily goal" value={goal?.id ?? ''} disabled={busy}
               onChange={event => void change({ action: 'commitment', id: event.target.value || null }, 'Daily goal saved.')}>
@@ -190,14 +192,14 @@ export function Today({ plan, busy, error, clearError, save, openRoutines, snaps
               ? `${goal.completedQuantity}/${plan.commitmentTarget} toward today’s goal`
               : 'Complete your goal to count the day toward your streak.'}</p>
           </section>}
-          <section className="surface budget" aria-labelledby="budget-heading">
+          <section className="budget" aria-labelledby="budget-heading">
           <h2 id="budget-heading">Time budget</h2>
           <form onSubmit={event => void saveAvailability(event)} className="budget-form">
             <label htmlFor="available-minutes">Available time (min)</label>
             <div className="form-row">
               <input id="available-minutes" type="number" min="0" max={minutesLimit} value={availability}
                 placeholder="Set minutes" readOnly={busy} onChange={event => setBudgetInput(event.target.value)} />
-              <button className="quiet-button" disabled={busy || availability === String(availableMinutes ?? '')}>Save</button>
+              <GlassButton type="submit" className="surface-control" disabled={busy || availability === String(availableMinutes ?? '')}>Save</GlassButton>
             </div>
           </form>
           <dl className="time-summary">
@@ -206,7 +208,7 @@ export function Today({ plan, busy, error, clearError, save, openRoutines, snaps
           </dl>
           {remaining !== null && <>
             <div className={`budget-track${remaining < 0 ? ' exceeded' : ''}`} aria-hidden="true">
-              <span style={{ width: `${percentage}%` }} />
+              <span style={{ transform: `scaleX(${percentage / 100})` }} />
             </div>
             <p className={remaining < 0 ? 'budget-caption error' : 'budget-caption metadata'} aria-live="polite">
               {remaining < 0 ? `Over by ${Math.abs(remaining)} min` : `${remaining} min free`}
@@ -222,9 +224,15 @@ export function Today({ plan, busy, error, clearError, save, openRoutines, snaps
             </GlassButton>
           </div>
           </section>
+          </details>
         </aside>
-      </div>
-      <Assistant plan={plan} propose={propose} confirm={confirmProposal} />
+      </div>}
+      {deleted && <div className="undo-bar">
+        <p role="status">Task deleted.</p>
+        <GlassButton className="surface-control" size="sm" icon={<Undo2 />} iconPosition="start" disabled={busy}
+          onClick={() => void undo()}>Undo</GlassButton>
+      </div>}
+      <p className="screen-reader" role="status">{notice}</p>
       {editor && <TaskEditor key={editor.id} mode={editor.mode} task={edited} busy={busy} close={closeEditor}
         error={error || (editor.mode === 'edit' && !edited ? 'This task is no longer available.' : '')} submit={details => void saveTask(details)} />}
     </main>

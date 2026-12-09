@@ -244,9 +244,9 @@ export function openStore(path: string) {
         return { error: undefined, replayed: false }
       })
     },
-    progress(owner: Owner, end?: string, now = new Date()) {
+    progress(owner: Owner, end?: string, now = new Date(), length = 7) {
       const today = localDate(owner.timeZone, now)
-      return readProgress(db, owner.id, today, end && end < today ? end : today)
+      return readProgress(db, owner.id, today, end && end < today ? end : today, length)
     },
     today(owner: Owner, now = new Date()): DailyPlan {
       const date = localDate(owner.timeZone, now)
