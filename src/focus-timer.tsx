@@ -98,6 +98,12 @@ export function FocusTimer({ tasks, next, shortcut }: { tasks: Task[]; next?: Ta
     setSession({ ...session, remainingMs, deadline: null })
   }
 
+  function selectTask(id: string | null) {
+    setSelected(id ?? '')
+    const estimate = tasks.find(item => item.id === id)?.estimatedMinutes
+    if (estimate !== null && estimate !== undefined) setDuration(String(estimate))
+  }
+
   return <section className="focus-timer planner-panel" aria-labelledby="timer-heading">
     <div className="timer-header"><Clock3 size={19} aria-hidden="true" />
       <h2 id="timer-heading" ref={heading} tabIndex={-1}>Focus timer</h2>
@@ -128,7 +134,7 @@ export function FocusTimer({ tasks, next, shortcut }: { tasks: Task[]; next?: Ta
       <div className="timer-field">
         {session ? <><span className="field-label">Task</span><p className="timer-task" title={session.task}>{session.task}</p></>
           : <GlassSelect label="Task" className="planner-select" tempo="quick" value={task?.id ?? null}
-            placeholder="Choose a task" onValueChange={id => setSelected(id ?? '')}
+            placeholder="Choose a task" onValueChange={selectTask}
             options={tasks.filter(item => item.status === 'pending' || item.id === task?.id)
               .map(item => ({ value: item.id, label: item.title }))} />}
       </div>
