@@ -98,7 +98,7 @@ export function FocusTimer({ tasks, next, shortcut }: { tasks: Task[]; next?: Ta
     setSession({ ...session, remainingMs, deadline: null })
   }
 
-  return <section className="focus-timer today-panel" aria-labelledby="timer-heading">
+  return <section className="focus-timer planner-panel" aria-labelledby="timer-heading">
     <div className="timer-header"><Clock3 size={19} aria-hidden="true" />
       <h2 id="timer-heading" ref={heading} tabIndex={-1}>Focus timer</h2>
       {session && <GlassButton type="button" className="surface-control timer-reset" icon={<RotateCcw />}

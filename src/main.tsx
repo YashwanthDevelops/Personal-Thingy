@@ -4,20 +4,25 @@ import { createRoot } from 'react-dom/client'
 import { flushSync } from 'react-dom'
 import type { DailyPlan } from '../shared/plan.ts'
 import type { PlannerProposal } from '../shared/proposals.ts'
-import { Check, ChevronRight, Flame, LogOut, Repeat2 } from 'lucide-react'
+import { Check, ChevronRight, Flame, LogOut, Repeat2, Sparkles } from 'lucide-react'
 import { Today } from './today.tsx'
 import { ApiError, formatError, request } from './api.ts'
 import { Progress, useProgress } from './progress.tsx'
 import { Routines } from './routines.tsx'
 import { GlassButton } from './vendor/liquid-glass/glass-button.tsx'
 import { GlassTabs } from './vendor/liquid-glass/glass-tabs.tsx'
-import { GlassBadge } from './vendor/liquid-glass/glass-badge.tsx'
+import { Switch } from './vendor/liquid-glass/controls/Switch.tsx'
 import { PlannerInput } from './planner-input.tsx'
 import './styles.css'
 
 const views = [
   { value: 'today', label: 'Today' }, { value: 'progress', label: 'Progress' }, { value: 'settings', label: 'Settings' },
 ] as const
+const geminiPreferenceKey = 'personal-thingy:gemini'
+
+function readGeminiPreference() {
+  try { return localStorage.getItem(geminiPreferenceKey) !== 'off' } catch { return true }
+}
 
 function App() {
   const [plan, setPlan] = useState<DailyPlan | null>()
@@ -27,9 +32,16 @@ function App() {
   const [view, setView] = useState<(typeof views)[number]['value']>('today')
   const [routinesOpen, setRoutinesOpen] = useState<'open' | 'closing'>()
   const [aiAvailable, setAiAvailable] = useState<boolean>()
+  const [geminiEnabled, setGeminiEnabled] = useState(readGeminiPreference)
+  const geminiActive = aiAvailable === true && geminiEnabled
   const activeRequest = useRef(false)
   const progress = useProgress(plan)
   const planId = plan?.id
+
+  function setGeminiPreference(enabled: boolean) {
+    setGeminiEnabled(enabled)
+    try { localStorage.setItem(geminiPreferenceKey, enabled ? 'on' : 'off') } catch { /* Keep the preference for this session. */ }
+  }
 
   useEffect(() => {
     if (!planId) return
@@ -186,23 +198,29 @@ function App() {
         <>
           <div className="view-panel" hidden={view !== 'today'}>
             <Today key={plan.id} plan={plan} busy={busy} error={error} clearError={() => setError('')} save={save}
-              aiAvailable={aiAvailable}
+              aiAvailable={geminiActive}
               propose={propose} confirmProposal={confirmProposal} />
           </div>
           {view === 'progress' && <Progress plan={plan} current={progress} />}
           {view === 'settings' && <main className="page settings-page view-panel">
             <header className="day-heading"><h1>Settings</h1></header>
-            <div className="settings-list">
-              <section>
-                <div><h2>Routines</h2><p className="metadata">Choose the tasks that repeat on Today.</p></div>
-                <GlassButton className="surface-control" icon={<Repeat2 />} iconPosition="start" tempo="quick"
+            <div className="settings-list planner-panel">
+              <section aria-labelledby="settings-routines">
+                <span className="settings-icon" aria-hidden="true"><Repeat2 /></span>
+                <div className="settings-copy"><h2 id="settings-routines">Routines</h2><p className="metadata">Choose the tasks that repeat on Today.</p></div>
+                <GlassButton size="lg" className="surface-control" tempo="quick"
                   disabled={busy} onClick={() => setRoutinesOpen('open')}>Manage routines <ChevronRight size={14} /></GlassButton>
               </section>
-              <section>
-                <div><h2>Gemini</h2><p className="metadata">Creates task and recap suggestions for you to review.</p></div>
-                <GlassBadge className="provider-badge" dotColor={aiAvailable ? '#175cd3' : undefined}>
-                  {aiAvailable === undefined ? 'Checking…' : aiAvailable ? 'Available' : 'Off'}
-                </GlassBadge>
+              <section aria-labelledby="settings-gemini">
+                <span className="settings-icon" aria-hidden="true"><Sparkles /></span>
+                <div className="settings-copy"><h2 id="settings-gemini">Gemini</h2><p className="metadata">Creates task and recap suggestions for you to review.</p>
+                  {aiAvailable === false && <p className="metadata settings-note">Gemini is unavailable on this server.</p>}
+                </div>
+                <div className="gemini-toggle">
+                  <span className="metadata" role="status">{aiAvailable === undefined ? 'Checking…' : geminiActive ? 'On' : 'Off'}</span>
+                  <Switch label="Use Gemini on this browser" size="md" theme="light" checked={geminiActive}
+                    color="#0755E4" disabled={!aiAvailable || busy} onChange={setGeminiPreference} />
+                </div>
               </section>
             </div>
           </main>}

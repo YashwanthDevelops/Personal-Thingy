@@ -155,7 +155,7 @@ export function Today({ plan, busy, error, clearError, save, aiAvailable, propos
                 onClick={() => { clearError(); setAssistantOpen(value => !value) }}>AI entry</GlassButton>}
             </div>
           </header>
-          <div className="task-panel today-panel">
+          <div className="task-panel planner-panel">
             <div className="today-summary">
               <p className="metadata">{completed} of {tasks.length} complete</p>
               {required.length > 0 && <button type="button" className="goal-link" onClick={focusDailyGoal}>
@@ -217,7 +217,7 @@ export function Today({ plan, busy, error, clearError, save, aiAvailable, propos
         </section>
         <aside className="today-side" aria-label="Daily planning summary">
           <FocusTimer tasks={tasks} next={next} shortcut={timerShortcut} />
-          <details className="plan-details today-panel" ref={planDetails} onToggle={event => {
+          <details className="plan-details planner-panel" ref={planDetails} onToggle={event => {
             if (!event.currentTarget.open) delete event.currentTarget.dataset.jumpOpen
           }}>
           <summary className="disclosure">Plan details</summary>

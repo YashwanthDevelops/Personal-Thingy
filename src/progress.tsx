@@ -89,18 +89,18 @@ export function Progress({ plan, current }: { plan: DailyPlan; current: Progress
 
   return <main className="page progress-page view-panel">
     <header className="day-heading"><h1>Progress</h1></header>
-    {!report ? <div className="surface progress-loading">
+    {!report ? <div className="planner-panel progress-loading">
       {result.error ? <><p className="error" role="alert">{result.error}</p><GlassButton onClick={result.retry}>Retry</GlassButton></>
         : <p className="metadata" role="status">Loading progress…</p>}
     </div> : <>
-      <dl className="progress-metrics">
-        <div><dt>Tasks completed <span>In this range</span></dt><dd>{report.completedTasks}</dd></div>
-        <div><dt>Completion rate <span>In this range</span></dt><dd>{total ? `${Math.round(report.completedTasks / total * 100)}%` : '—'}</dd></div>
-        <div><dt>Longest streak <span>All time</span></dt><dd>{dayLabel(report.longestStreak)}</dd></div>
-        <div><dt>Current streak <span>As of today</span></dt><dd>{dayLabel(report.currentStreak)}</dd></div>
+      <dl className="progress-metrics planner-panel">
+        <div><dt>Tasks completed</dt><dd>{report.completedTasks}<span>In this range</span></dd></div>
+        <div><dt>Completion rate</dt><dd>{total ? `${Math.round(report.completedTasks / total * 100)}%` : '—'}<span>In this range</span></dd></div>
+        <div><dt>Longest streak</dt><dd>{dayLabel(report.longestStreak)}<span>All time</span></dd></div>
+        <div><dt>Current streak</dt><dd>{dayLabel(report.currentStreak)}<span>As of today</span></dd></div>
       </dl>
       <div className="progress-grid">
-        <section className="activity" aria-labelledby="chart-heading">
+        <section className="activity planner-panel" aria-labelledby="chart-heading">
           <div className="section-heading">
             <div><h2 id="chart-heading">Activity</h2>
               <p className="metadata">{shortDate.format(new Date(days[0].date))} – {shortDate.format(new Date(report.end))}</p></div>
@@ -135,7 +135,7 @@ export function Progress({ plan, current }: { plan: DailyPlan; current: Progress
             Less{[0, 1, 2, 3, 4].map(level => <span key={level} className="activity-day" data-level={level} aria-hidden="true" />)}More
           </div>
         </section>
-        {day && <section className="day-outcomes" aria-labelledby="outcomes-heading">
+        {day && <section className="day-outcomes planner-panel" aria-labelledby="outcomes-heading">
           <div className="outcomes-header">
             <h2 id="outcomes-heading" aria-live="polite">{fullDate.format(new Date(day.date))}</h2>
             <div className="week-controls">
