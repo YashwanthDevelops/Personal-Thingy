@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Bell, Pause, Play, RotateCcw } from 'lucide-react'
+import { createPortal } from 'react-dom'
+import { ArrowDown, Bell, Pause, Play, RotateCcw } from 'lucide-react'
 import type { Task } from '../shared/plan.ts'
 import { Switch } from './vendor/liquid-glass/controls/Switch.tsx'
 import { GlassButton } from './vendor/liquid-glass/glass-button.tsx'
@@ -18,7 +19,7 @@ function timeLabel(seconds: number) {
   return `${String(minutes).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`
 }
 
-export function FocusTimer({ tasks, next }: { tasks: Task[]; next?: Task }) {
+export function FocusTimer({ tasks, next, shortcut }: { tasks: Task[]; next?: Task; shortcut: HTMLDivElement | null }) {
   const [duration, setDuration] = useState(String(defaultMinutes))
   const [selected, setSelected] = useState('')
   const [session, setSession] = useState<Session>()
@@ -26,10 +27,12 @@ export function FocusTimer({ tasks, next }: { tasks: Task[]; next?: Task }) {
   const [notify, setNotify] = useState(false)
   const [permissionMessage, setPermissionMessage] = useState('')
   const [asking, setAsking] = useState(false)
+  const heading = useRef<HTMLHeadingElement>(null)
   const task = tasks.find(item => item.id === selected) ?? next
   const deadline = session?.deadline
   const seconds = deadline ? Math.max(0, Math.ceil((deadline - now) / 1000)) : session?.seconds
   const done = seconds === 0
+  const status = done ? 'Finished' : deadline ? 'Running' : 'Paused'
 
   useEffect(() => {
     if (!deadline || !session) return
@@ -86,19 +89,29 @@ export function FocusTimer({ tasks, next }: { tasks: Task[]; next?: Task }) {
   }
 
   return <section className="focus-timer" aria-labelledby="timer-heading">
-    <h2 id="timer-heading">Focus timer</h2>
+    <h2 id="timer-heading" ref={heading} tabIndex={-1}>Focus timer</h2>
+    {shortcut && session && createPortal(
+      <button className="timer-jump" type="button" onClick={() => heading.current?.focus()}>
+        <span>Focus timer <span className="metadata">· {status}</span></span>
+        <span className="timer-jump-time">{timeLabel(seconds ?? 0)} <ArrowDown size={16} aria-hidden="true" /></span>
+      </button>,
+      shortcut,
+    )}
     <form onSubmit={start} className="timer-form">
-      {session ? <div className="timer-digits" role="timer" aria-label="Time remaining">{timeLabel(seconds ?? 0)}</div>
-        : <label className="timer-duration">
-          <span className="screen-reader">Focus duration in minutes</span>
-          <input type="number" value={duration} min={1} max={180} required onChange={event => setDuration(event.target.value)} />
-          <span>min</span>
-        </label>}
-      {session ? <p className="metadata timer-task">{session.task}</p>
-        : <select aria-label="Task to focus on" value={task?.id ?? ''} onChange={event => setSelected(event.target.value)}>
+      <div className="timer-field">
+        {session ? <><span className="field-label">{status}</span>
+          <div className="timer-digits" role="timer" aria-label="Time remaining">{timeLabel(seconds ?? 0)}</div></>
+          : <><label htmlFor="focus-duration">Duration (min)</label>
+            <div className="timer-duration"><input id="focus-duration" type="number" value={duration} min={1} max={180} required
+              onChange={event => setDuration(event.target.value)} /></div></>}
+      </div>
+      <div className="timer-field">
+        {session ? <><span className="field-label">Task</span><p className="timer-task" title={session.task}>{session.task}</p></>
+          : <><label htmlFor="focus-task">Task</label><select id="focus-task" value={task?.id ?? ''} onChange={event => setSelected(event.target.value)}>
           <option value="" disabled={Boolean(task)}>Choose a task</option>
           {tasks.filter(item => item.status === 'pending' || item.id === task?.id).map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
-        </select>}
+          </select></>}
+      </div>
       <div className="timer-actions">
         {deadline ? <GlassButton key="pause" type="button" className="surface-control" icon={<Pause />} iconPosition="start" tempo="quick"
           onClick={event => { event.preventDefault(); pause() }}>Pause</GlassButton>

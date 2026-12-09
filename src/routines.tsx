@@ -53,11 +53,11 @@ export function Routines({ close, updatePlan }: { close: () => void; updatePlan:
   return <GlassDialog open onOpenChange={open => { if (!open && !busy) close() }}>
     <GlassDialogContent className="task-pane" tint={0.94}>
     <div className="routine-body">
-      <div className="editor-heading"><GlassDialogTitle>Routines</GlassDialogTitle>
+      <div className="editor-heading"><GlassDialogTitle>{draft ? routines?.some(routine => routine.id === draft.id) ? 'Edit routine' : 'New routine' : 'Routines'}</GlassDialogTitle>
         <button type="button" className="icon-button" aria-label="Close routines" disabled={busy} onClick={close}><X /></button></div>
       {error && <p role="alert" className="error">{error}</p>}
       {draft ? <form onSubmit={submit}>
-        <p className="metadata">Changes to existing routines apply to future tasks.</p>
+        {routines?.some(routine => routine.id === draft.id) && <p className="metadata">Changes apply to future tasks.</p>}
         <label>Routine name
           <input key={draft.id} autoFocus required maxLength={taskTitleLimit} value={draft.title} readOnly={busy}
             onChange={event => setDraft({ ...draft, title: event.target.value })} />

@@ -31,6 +31,9 @@ export function Today({ plan, busy, error, clearError, save, aiAvailable, propos
   const [notice, setNotice] = useState('')
   const [assistantOpen, setAssistantOpen] = useState(false)
   const nextRow = useRef<HTMLLIElement>(null)
+  const planDetails = useRef<HTMLDetailsElement>(null)
+  const goalField = useRef<HTMLSelectElement>(null)
+  const [timerShortcut, setTimerShortcut] = useState<HTMLDivElement | null>(null)
   const openedPlan = useRef('')
   const { tasks, availableMinutes, accepted } = plan
   const { planned, optional, unestimated } = planTime(tasks)
@@ -100,9 +103,9 @@ export function Today({ plan, busy, error, clearError, save, aiAvailable, propos
   const percentage = availableMinutes
     ? Math.min(100, (planned / availableMinutes) * 100)
     : Number(planned > 0 && availableMinutes !== null) * 100
-  const manualEntry = <GlassButton material={aiAvailable ? 'clear' : 'tinted'}
-    className={aiAvailable ? 'surface-control' : 'primary-glass'} icon={<Plus />} iconPosition="start" tempo="quick"
-    disabled={busy} onClick={() => openEditor()}>Manual entry</GlassButton>
+  const manualEntry = <GlassButton material={!hasTasks && aiAvailable ? 'clear' : 'tinted'}
+    className={!hasTasks && aiAvailable ? 'surface-control' : 'primary-glass'} icon={<Plus />} iconPosition="start" tempo="quick"
+    disabled={busy} onClick={() => openEditor()}>Add task</GlassButton>
 
   return (
     <main className="page workspace">
@@ -113,19 +116,30 @@ export function Today({ plan, busy, error, clearError, save, aiAvailable, propos
       {error && !editor && <p className="message error" role="alert">{error}</p>}
       {hasTasks && (
           <div className="section-heading">
-            <p className="metadata">{completed} of {tasks.length} complete</p>
+            <div className="today-summary">
+              <p className="metadata">{completed} of {tasks.length} complete</p>
+              {required.length > 0 && <button type="button" className="goal-link" onClick={() => {
+                if (planDetails.current) planDetails.current.open = true
+                goalField.current?.focus()
+              }}>{goal && plan.commitmentTarget !== null ? `Daily goal · ${goal.completedQuantity}/${plan.commitmentTarget}` : 'Set daily goal'}</button>}
+            </div>
             <div className="task-actions">
               {manualEntry}
-              <GlassButton className="surface-control" icon={<Sparkles />} iconPosition="start" tempo="quick"
+              {aiAvailable && <GlassButton className="surface-control" icon={<Sparkles />} iconPosition="start" tempo="quick"
                 disabled={busy} aria-expanded={assistantOpen} aria-controls="today-assistant"
-                onClick={() => { clearError(); setAssistantOpen(value => !value) }}>AI entry</GlassButton>
+                onClick={() => { clearError(); setAssistantOpen(value => !value) }}>AI entry</GlassButton>}
             </div>
           </div>
       )}
-      <div id="today-assistant" hidden={hasTasks && !assistantOpen}>
+      {!hasTasks && !aiAvailable && <section className="empty-today surface">
+        <h2>No tasks yet</h2>
+        {manualEntry}
+      </section>}
+      <div id="today-assistant" hidden={!aiAvailable || (hasTasks && !assistantOpen)}>
         <Assistant plan={plan} propose={propose} confirm={confirmProposal} available={aiAvailable} busy={busy}
           manualEntry={hasTasks ? undefined : manualEntry} />
       </div>
+      {hasTasks && <div ref={setTimerShortcut} className="timer-shortcut" />}
       {hasTasks && <div className="workspace-grid">
         <section aria-label="Today’s tasks">
           <div className="task-panel">
@@ -141,7 +155,7 @@ export function Today({ plan, busy, error, clearError, save, aiAvailable, propos
                       className={`task-row${next?.id === task.id ? ' up-next' : ''}${done ? ' task-done' : ''}`} key={task.id}>
                       <button className="task-check" type="button" aria-label={`${done ? 'Reopen' : 'Complete'} ${task.title}`} aria-pressed={done}
                         disabled={busy} onClick={() => progress(done ? 0 : task.targetQuantity)}>
-                        {done && <Check size={15} strokeWidth={2.8} />}
+                        <span className="check-mark">{done && <Check size={15} strokeWidth={2.8} />}</span>
                       </button>
                       <div className="task-content">
                         {next?.id === task.id && <span className="next-label">Up next</span>}
@@ -160,8 +174,8 @@ export function Today({ plan, busy, error, clearError, save, aiAvailable, propos
                           disabled={busy || done} onClick={() => progress(task.completedQuantity + 1)}><Plus size={15} /></button>
                       </div>}
                       <GlassDropdownMenu tempo="quick">
-                        <GlassDropdownMenuTrigger aria-label={`Actions for ${task.title}`} className="row-menu" disabled={busy}>
-                          <Ellipsis />
+                        <GlassDropdownMenuTrigger asChild aria-label={`Actions for ${task.title}`} disabled={busy}>
+                          <button type="button" className="row-menu"><Ellipsis size={18} /></button>
                         </GlassDropdownMenuTrigger>
                         <GlassDropdownMenuContent align="end" className="task-menu">
                           <GlassDropdownMenuItem onSelect={() => openEditor(task)}><Pencil /> Edit task</GlassDropdownMenuItem>
@@ -178,12 +192,12 @@ export function Today({ plan, busy, error, clearError, save, aiAvailable, propos
           </div>
         </section>
         <aside className="today-side" aria-label="Daily planning summary">
-          <FocusTimer tasks={tasks} next={next} />
-          <details className="plan-details">
+          <FocusTimer tasks={tasks} next={next} shortcut={timerShortcut} />
+          <details className="plan-details" ref={planDetails}>
           <summary>Plan details</summary>
           {required.length > 0 && <section className="goal-card" aria-labelledby="goal-heading">
             <h2 id="goal-heading">Daily goal</h2>
-            <select aria-label="Daily goal" value={goal?.id ?? ''} disabled={busy}
+            <select ref={goalField} aria-label="Daily goal" value={goal?.id ?? ''} disabled={busy}
               onChange={event => void change({ action: 'commitment', id: event.target.value || null }, 'Daily goal saved.')}>
               <option value="">Choose a task</option>
               {required.map(task => <option value={task.id} key={task.id}>{task.title}</option>)}

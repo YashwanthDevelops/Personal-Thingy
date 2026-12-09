@@ -74,6 +74,8 @@ The approved desktop layout is implemented. Today switches from the note compose
 
 The production build passed. A local Chrome review covered manual entry, partial counts, the timer controls, keyboard date selection, routines, and a narrow layout in dark mode with reduced motion. Simulated Gemini responses covered loading, review, and draft recovery after an error.
 
+The design audit fixes are implemented. Today gives task creation and completion more prominence, the editor discloses optional fields, and the timer controls stay in place across session states. Progress keeps the selected date visible and lets you browse one day at a time. Chrome verification covered the 320 px Today layout, timer completion, and simulated Gemini errors during analysis and review.
+
 ### Remaining checks
 
 - [ ] Reopening Today or mentioning a saved routine twice creates one task for that day.

@@ -3,7 +3,7 @@ import type { FormEvent } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { DailyPlan } from '../shared/plan.ts'
 import type { PlannerProposal } from '../shared/proposals.ts'
-import { Check, ChevronRight, Flame, Repeat2 } from 'lucide-react'
+import { Check, ChevronRight, Flame, LogOut, Repeat2 } from 'lucide-react'
 import { Today } from './today.tsx'
 import { ApiError, formatError, request } from './api.ts'
 import { Progress, useProgress } from './progress.tsx'
@@ -59,7 +59,7 @@ function App() {
 
   useEffect(() => { void refresh() }, [])
 
-  async function run(action: () => Promise<void>) {
+  async function run(action: () => Promise<void>, reportError: (error: unknown) => void = error => setError(formatError(error))) {
     if (activeRequest.current) return false
     activeRequest.current = true
     setBusy(true)
@@ -69,7 +69,7 @@ function App() {
       return true
     } catch (error) {
       if (error instanceof ApiError && error.plan) setPlan(error.plan)
-      setError(formatError(error))
+      reportError(error)
       return false
     } finally {
       activeRequest.current = false
@@ -109,7 +109,7 @@ function App() {
     const ok = await run(async () => {
       const response = await request('ai/propose', { planId: plan.id, mode, note })
       proposal = await response.json() as PlannerProposal
-    })
+    }, error => { throw error })
     return ok ? proposal : undefined
   }
 
@@ -121,7 +121,7 @@ function App() {
       const result = await response.json() as { plan: DailyPlan; replayed: boolean }
       setPlan(result.plan)
       confirmed = true
-    }).then(ok => ok && confirmed)
+    }, error => { throw error }).then(ok => ok && confirmed)
   }
 
   return (
@@ -134,9 +134,11 @@ function App() {
           {progress.report && <GlassButton className="surface-control streak-button" size="sm" icon={<Flame />}
             aria-label={`View current streak of ${progress.report.currentStreak} days`} iconPosition="start"
             tempo="quick" onClick={() => setView('progress')}>
-            {progress.report.currentStreak} {progress.report.currentStreak === 1 ? 'day' : 'days'}
+            {progress.report.currentStreak}<span className="streak-unit">{progress.report.currentStreak === 1 ? ' day' : ' days'}</span>
           </GlassButton>}
-          <GlassButton className="surface-control sign-out" size="sm" tempo="quick" disabled={busy} onClick={signOut}>Sign out</GlassButton>
+          <GlassButton className="surface-control sign-out" size="sm" tempo="quick" aria-label="Sign out" disabled={busy} onClick={signOut}>
+            <LogOut size={16} aria-hidden="true" /><span className="sign-out-label">Sign out</span>
+          </GlassButton>
         </div>}
       </header>
       {plan === undefined ? (
@@ -149,15 +151,14 @@ function App() {
           <h1>Sign in</h1>
           <form className="surface login-form" onSubmit={signIn}>
             <label htmlFor="password">Owner password</label>
-            <p id="password-help" className="metadata">Use the password printed when you ran <code>npm run setup</code>.</p>
-            <input id="password" type="password" autoComplete="current-password" aria-describedby="password-help" required
+            <input id="password" type="password" autoComplete="current-password" aria-describedby={error ? 'password-error' : undefined} required
               value={password} disabled={busy} onChange={event => setPassword(event.target.value)} />
-            {error && <p className="error" role="alert">{error}</p>}
+            {error && <p className="error" id="password-error" role="alert">{error}</p>}
             <GlassButton material="tinted" className="primary-glass" type="submit" disabled={busy}>
               {busy ? 'Signing in…' : 'Sign in'}
             </GlassButton>
           </form>
-          <details className="sign-in-help" open={Boolean(error) || undefined}>
+          <details className="sign-in-help">
             <summary>First time or lost your password?</summary>
             <p>For the first setup, run <code>npm run setup</code> from the project folder. On Render, use the service’s Shell tab. To replace a lost password, run <code>npm run reset-password</code> there. Save the printed password, then paste it above.</p>
           </details>

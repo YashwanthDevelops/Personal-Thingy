@@ -46,12 +46,31 @@ export function Progress({ plan, current }: { plan: DailyPlan; current: Progress
   const offset = days.length ? new Date(days[0].date).getUTCDay() : 0
   const columns = Math.ceil((days.length + offset) / 7)
   const focusGroup = useRef<HTMLDivElement>(null)
+  const scroller = useRef<HTMLDivElement>(null)
+  const dayIndex = day ? days.indexOf(day) : -1
   const months = new Map<number, string>()
   days.forEach(({ date }, index) => {
     if (index === 0 || date.endsWith('-01')) {
       months.set(Math.floor((index + offset) / 7), monthName.format(new Date(date)))
     }
   })
+
+  useEffect(() => {
+    const container = scroller.current
+    const cell = focusGroup.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')
+    if (!container || !cell) return
+    function revealCell(container: HTMLDivElement, cell: HTMLButtonElement) {
+      const bounds = container.getBoundingClientRect()
+      const target = cell.getBoundingClientRect()
+      if (target.left < bounds.left + 4 || target.right > bounds.right - 4) {
+        container.scrollLeft += target.left - bounds.left - (container.clientWidth - target.width) / 2
+      }
+    }
+    revealCell(container, cell)
+    const resize = new ResizeObserver(() => revealCell(container, cell))
+    resize.observe(container)
+    return () => resize.disconnect()
+  }, [day?.date, report])
 
   function navigate(date?: string) {
     setEnd(date)
@@ -64,7 +83,7 @@ export function Progress({ plan, current }: { plan: DailyPlan; current: Progress
     event.preventDefault()
     const next = event.key === 'Home' ? 0 : event.key === 'End' ? days.length - 1
       : Math.max(0, Math.min(days.length - 1, index + (offset ?? 0)))
-    focusGroup.current?.querySelectorAll('button')[next]?.focus()
+    focusGroup.current?.querySelectorAll('button')[next]?.focus({ preventScroll: true })
     select(days[next].date)
   }
 
@@ -75,10 +94,10 @@ export function Progress({ plan, current }: { plan: DailyPlan; current: Progress
         : <p className="metadata" role="status">Loading progress…</p>}
     </div> : <>
       <dl className="progress-metrics">
-        <div><dt>Tasks completed</dt><dd>{report.completedTasks}</dd></div>
-        <div><dt>Completion rate</dt><dd>{total ? `${Math.round(report.completedTasks / total * 100)}%` : '—'}</dd></div>
-        <div><dt>Longest streak</dt><dd>{dayLabel(report.longestStreak)}</dd></div>
-        <div><dt>Current streak</dt><dd>{dayLabel(report.currentStreak)}</dd></div>
+        <div><dt>Tasks completed <span>In this range</span></dt><dd>{report.completedTasks}</dd></div>
+        <div><dt>Completion rate <span>In this range</span></dt><dd>{total ? `${Math.round(report.completedTasks / total * 100)}%` : '—'}</dd></div>
+        <div><dt>Longest streak <span>All time</span></dt><dd>{dayLabel(report.longestStreak)}</dd></div>
+        <div><dt>Current streak <span>As of today</span></dt><dd>{dayLabel(report.currentStreak)}</dd></div>
       </dl>
       <div className="progress-grid">
         <section className="activity" aria-labelledby="chart-heading">
@@ -92,7 +111,7 @@ export function Progress({ plan, current }: { plan: DailyPlan; current: Progress
                 onClick={() => { const next = shiftDate(report.end, activityDays); navigate(next < report.today ? next : undefined) }}><ArrowRight /></GlassButton>
             </div>
           </div>
-          <div className="activity-scroll">
+          <div className="activity-scroll" ref={scroller}>
             <div className="activity-layout">
               <div className="activity-weekdays metadata" aria-hidden="true"><span>Mon</span><span>Wed</span><span>Fri</span></div>
               <div className="activity-calendar" style={{ gridTemplateColumns: `repeat(${columns}, minmax(13px, 1fr))` }}>
@@ -116,8 +135,16 @@ export function Progress({ plan, current }: { plan: DailyPlan; current: Progress
             Less{[0, 1, 2, 3, 4].map(level => <span key={level} className="activity-day" data-level={level} aria-hidden="true" />)}More
           </div>
         </section>
-        {day && <section className="day-outcomes" aria-labelledby="outcomes-heading" aria-live="polite">
-          <h2 id="outcomes-heading">{fullDate.format(new Date(day.date))}</h2>
+        {day && <section className="day-outcomes" aria-labelledby="outcomes-heading">
+          <div className="outcomes-header">
+            <h2 id="outcomes-heading" aria-live="polite">{fullDate.format(new Date(day.date))}</h2>
+            <div className="week-controls">
+              <GlassButton className="surface-control week-arrow" size="sm" aria-label="Previous day" disabled={dayIndex <= 0}
+                onClick={() => select(days[dayIndex - 1].date)}><ArrowLeft /></GlassButton>
+              <GlassButton className="surface-control week-arrow" size="sm" aria-label="Next day" disabled={dayIndex >= days.length - 1}
+                onClick={() => select(days[dayIndex + 1].date)}><ArrowRight /></GlassButton>
+            </div>
+          </div>
           <p className="metadata">{day.completed} of {day.outcomes.length} complete</p>
           {day.goal && <p className="goal-outcome metadata">
             {day.goalMet && <Check size={16} />} Goal {day.goalMet ? 'met' : 'incomplete'} · {day.goal.title} {day.goal.amount}/{day.goal.target}

@@ -23,11 +23,11 @@ Use the device system font with San Francisco on Apple platforms and Segoe UI on
 
 | Element | Laptop website | Phone companion |
 | --- | --- | --- |
-| Page title | 36–52 px type with 1.08 line height | 32 / 38 |
-| Section heading | 21 / 26 | 20 / 26 |
+| Page title | 36 / 40 | 32 / 38 |
+| Section and dialog heading | 22 / 26 | 20 / 26 |
 | Task text | 17 / 24 | 17 / 24 |
 | Metadata | 14 / 20 | 15 / 20 |
-| Actions | 16 / 24, 40 px toolbar controls | 17 / 22, 48 px touch targets |
+| Fields and actions | 40 px desktop controls, 44 px touch targets on narrow layouts | 17 / 22, 48 px touch targets |
 | Spacing | 8 px base, 32 px between sections, 16 px panel corners | 20 px outer margin, 12 px between groups, 18 px group corners, 24 px sheet top corners |
 
 Use consistent line icons for actions and visible words for choices. Separate adjacent glass controls by at least 8 px or put related actions in a shared group.
@@ -40,12 +40,13 @@ A folded checkmark, centered **Today / Progress / Settings** tabs, a goal streak
 
 | View | Layout and behavior |
 | --- | --- |
-| Today, empty | Date and Today heading above a wide Gemini note field alongside Manual entry. Show AI availability beside the composer. |
-| Today, with tasks | Completion count, Manual entry and AI entry above one ruled checklist. Place the focus timer at right. Keep the daily goal, budget and plan acceptance under Plan details. |
-| AI entry | Morning plan and evening recap share a composer. Give analysis and review distinct states. Keep drafts on errors and require confirmation. |
-| Focus timer | Choose a task and duration. Start, pause, resume and reset. Announce completion in the app and offer a browser notification with permission. |
-| Progress | Four metrics above a 26-week activity calendar. Blue intensity tracks finished tasks. Selecting a day reveals its saved outcomes and partial quantities. Task totals cover the displayed range and streaks cover all saved goal days. |
-| Settings | One list for routines and Gemini availability. |
+| Today, empty | Show Add task. Offer the note composer when Gemini is available. |
+| Today, with tasks | Put completion and the daily goal shortcut above a ruled checklist. Keep Add task prominent and row menus quiet. Place the timer at right, with a compact session shortcut above the list on narrow layouts. |
+| Task editor | Show Task name and Estimate first. Group target quantity, next step and optional status under More details. Expand it when editing a task with any of those values set. |
+| AI entry | Morning plan and evening recap share a composer. Put retry feedback below the note. Focus the review heading when suggestions arrive and require confirmation. |
+| Focus timer | Label the task and duration fields. Reserve large numbers for a session countdown and keep controls in position across states. Announce completion in the app and offer a browser notification with permission. |
+| Progress | Label the date range for task metrics and the time span for streaks. Keep the selected day visible in the 26-week activity calendar. Provide previous and next day controls beside the saved outcomes. |
+| Settings | One list for routines and Gemini availability. Use New routine and Edit routine headings for the corresponding forms. |
 
 Use registry GlassTabs for navigation and AI modes, GlassButton for short actions, GlassDropdownMenu for task menus, GlassActionButton for AI analysis, GlassDialog for manual entry and routines, GlassBadge for Gemini status, and Switch for timer notifications. The registry source and its MIT notice live in `src/vendor/liquid-glass`. Use the components’ press, selection and loading animations. Honor reduced motion and reduced transparency. [Liquid Glass registry](https://liquidglass.onemorethink.dev/docs/installation)
 

@@ -28,6 +28,7 @@ interface TaskEditorProps {
 export function TaskEditor({ mode, task, busy, error, close, submit }: TaskEditorProps) {
   const field = useRef<HTMLInputElement>(null)
   const [edits, setEdits] = useState<Partial<ReturnType<typeof fields>>>({})
+  const [showDetails, setShowDetails] = useState(() => Boolean(task && (task.targetQuantity > 1 || task.nextStep || task.optional)))
   const values = { ...fields(task), ...edits }
   const title = mode === 'new' ? 'Add task' : 'Edit task'
 
@@ -60,24 +61,31 @@ export function TaskEditor({ mode, task, busy, error, close, submit }: TaskEdito
           <input ref={field} required maxLength={taskTitleLimit} value={values.title} readOnly={busy}
             onChange={event => setEdits({ ...edits, title: event.target.value })} />
         </label>
-        <div className="editor-fields">
-          <label>Estimate (min)
-            <input type="number" min="1" max={minutesLimit} value={values.estimate} readOnly={busy} placeholder="Optional"
-              onChange={event => setEdits({ ...edits, estimate: event.target.value })} />
-          </label>
-          <label>Target quantity
-            <input type="number" min={Math.max(1, task?.completedQuantity ?? 0)} max={quantityLimit} value={values.target} required readOnly={busy}
-              onChange={event => setEdits({ ...edits, target: event.target.value })} />
-          </label>
-        </div>
-        <label>Next step
-          <textarea rows={2} maxLength={nextStepLimit} value={values.note} readOnly={busy} placeholder="Where to pick up"
-            onChange={event => setEdits({ ...edits, note: event.target.value })} />
+        <label>Estimate (min)
+          <input type="number" min="1" max={minutesLimit} value={values.estimate} readOnly={busy} placeholder="Optional"
+            onChange={event => setEdits({ ...edits, estimate: event.target.value })} />
         </label>
-        <label className="check-label">
-          <input type="checkbox" checked={values.optional} disabled={busy}
-            onChange={event => setEdits({ ...edits, optional: event.target.checked })} /> Optional task
-        </label>
+        <details className="editor-details" open={showDetails} onToggle={event => setShowDetails(event.currentTarget.open)}>
+          <summary>More details</summary>
+          <div className="editor-extra">
+            <label>Target quantity
+              <input type="number" min={Math.max(1, task?.completedQuantity ?? 0)} max={quantityLimit} value={values.target} required readOnly={busy}
+                onInvalid={event => {
+                  const details = event.currentTarget.closest('details')
+                  if (details) details.open = true
+                }}
+                onChange={event => setEdits({ ...edits, target: event.target.value })} />
+            </label>
+            <label>Next step
+              <textarea rows={2} maxLength={nextStepLimit} value={values.note} readOnly={busy} placeholder="Where to pick up"
+                onChange={event => setEdits({ ...edits, note: event.target.value })} />
+            </label>
+            <label className="check-label">
+              <input type="checkbox" checked={values.optional} disabled={busy}
+                onChange={event => setEdits({ ...edits, optional: event.target.checked })} /> Optional task
+            </label>
+          </div>
+        </details>
         {error && <p className="error" role="alert">{error}</p>}
         <div className="editor-footer">
           <GlassButton type="button" className="surface-control" disabled={busy} onClick={close}>Cancel</GlassButton>
