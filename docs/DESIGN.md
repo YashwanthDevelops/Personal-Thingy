@@ -8,14 +8,14 @@ Use solid surfaces for reading, typing, and charts. Reserve Liquid Glass for a s
 
 | Token | Light | Dark | Application |
 | --- | --- | --- | --- |
-| Website background / surface | `#FFFFFF` / `#FFFFFF` | `#141517` / `#1C1E22` | White canvas with a blue-gray dotted grid and solid reading surfaces. |
+| Website background / surface | `#FFFFFF` / `#FFFFFF` | `#FFFFFF` / `#FFFFFF` | Fixed light appearance. White canvas with a blue-gray dotted grid and solid reading surfaces. |
 | Phone background / surface | `#F2F2F7` / `#FFFFFF` | `#101012` / `#1C1C1F` | Cool canvas with grouped lists and form sheets. |
-| Website primary / secondary text | `#171B22` / `#535E6E` | `#F5F5F7` / `#B8C2D1` | Titles and task text / estimates, dates, and progress detail. |
-| Accent | `#175CD3` | `#8AB4FF` | Active controls, selection, and keyboard focus. On solid accent fills use white text in light mode and dark ink in dark mode. |
-| Website task completion | `#175CD3` | `#8AB4FF` | Pair with a checkmark, count, or text label. |
-| Website error / destructive | `#A52920` | `#FF9B93` | Pair with an explicit action or explanation. |
+| Website primary / secondary text | `#171B22` / `#535E6E` | `#171B22` / `#535E6E` | Titles and task text / estimates, dates, and progress detail. |
+| Accent | `#175CD3` | `#175CD3` | Active controls, selection, and keyboard focus. Use white text on solid accent fills. |
+| Website task completion | `#175CD3` | `#175CD3` | Pair with a checkmark, count, or text label. |
+| Website error / destructive | `#A52920` | `#A52920` | Pair with an explicit action or explanation. |
 
-Follow the device theme. Keep glass behind labels readable over the full scroll range. Use opaque controls when transparency is reduced or when the backdrop compromises contrast.
+Keep the laptop website in its approved light appearance regardless of the operating system theme. Keep glass behind labels readable over the full scroll range. Use opaque controls when transparency is reduced or when the backdrop compromises contrast.
 
 ## Type and dimensions
 
@@ -34,7 +34,7 @@ Use consistent line icons for actions and visible words for choices. Separate ad
 
 ## Website system
 
-The approved desktop sketches define the layout. Use Apple’s light system background white (`#FFFFFF`) with blue-gray dots on a 20 px grid. Keep the dots visible in margins and open space and use solid white under text. Keep `#175CD3` for actions and selection. Dark appearance follows the same layout. [Apple system background](https://developer.apple.com/documentation/uikit/uicolor/systembackground)
+The approved desktop sketches define the layout. Use Apple’s light system background white (`#FFFFFF`) with blue-gray dots on a 20 px grid. Keep the dots visible in margins and open space and use solid white under text. Keep `#175CD3` for actions and selection. The laptop site always uses this light appearance, even when the operating system is set to dark. [Apple system background](https://developer.apple.com/documentation/uikit/uicolor/systembackground)
 
 A folded checkmark, centered **Today / Progress / Settings** tabs, a goal streak shortcut and Sign out form the shared header.
 
