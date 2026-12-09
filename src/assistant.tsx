@@ -73,7 +73,7 @@ export function Assistant({ plan, propose, confirm, available, busy, manualEntry
       onValueChange={value => { if (!working && !busy) { setMode(value); setProposal(undefined); setMessage(''); setError('') } }} />}
     <div className="composer-row">
       <label className="screen-reader" htmlFor="assistant-note">What do you want to plan or report?</label>
-      <textarea ref={noteField} id="assistant-note" rows={2} maxLength={3000} value={note}
+      <textarea ref={noteField} className="plain-field" id="assistant-note" rows={2} maxLength={3000} value={note}
         placeholder={mode === 'morning' || manualEntry ? 'What do you want to get done today?' : 'What did you finish today?'}
         readOnly={working || busy} aria-describedby="assistant-privacy"
         onChange={event => { setNote(event.target.value); setProposal(undefined); setMessage(''); setError('') }} />

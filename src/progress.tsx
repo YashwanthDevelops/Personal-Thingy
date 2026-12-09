@@ -87,7 +87,7 @@ export function Progress({ plan, current }: { plan: DailyPlan; current: Progress
     select(days[next].date)
   }
 
-  return <main className="page progress-page">
+  return <main className="page progress-page view-panel">
     <header className="day-heading"><h1>Progress</h1></header>
     {!report ? <div className="surface progress-loading">
       {result.error ? <><p className="error" role="alert">{result.error}</p><GlassButton onClick={result.retry}>Retry</GlassButton></>

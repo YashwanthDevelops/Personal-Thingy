@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { createPortal } from 'react-dom'
-import { ArrowDown, Bell, Pause, Play, RotateCcw } from 'lucide-react'
+import { ArrowDown, Bell, Clock3, Pause, Play, RotateCcw } from 'lucide-react'
 import type { Task } from '../shared/plan.ts'
 import { Switch } from './vendor/liquid-glass/controls/Switch.tsx'
 import { GlassButton } from './vendor/liquid-glass/glass-button.tsx'
+import { PlannerInput } from './planner-input.tsx'
+import { GlassSelect } from './vendor/liquid-glass/glass-select.tsx'
 
 type Session = {
   seconds: number
@@ -89,7 +91,9 @@ export function FocusTimer({ tasks, next, shortcut }: { tasks: Task[]; next?: Ta
   }
 
   return <section className="focus-timer" aria-labelledby="timer-heading">
-    <h2 id="timer-heading" ref={heading} tabIndex={-1}>Focus timer</h2>
+    <div className="timer-header"><Clock3 size={19} aria-hidden="true" />
+      <h2 id="timer-heading" ref={heading} tabIndex={-1}>Focus timer</h2>
+    </div>
     {shortcut && session && createPortal(
       <button className="timer-jump" type="button" onClick={() => heading.current?.focus()}>
         <span>Focus timer <span className="metadata">· {status}</span></span>
@@ -101,30 +105,32 @@ export function FocusTimer({ tasks, next, shortcut }: { tasks: Task[]; next?: Ta
       <div className="timer-field">
         {session ? <><span className="field-label">{status}</span>
           <div className="timer-digits" role="timer" aria-label="Time remaining">{timeLabel(seconds ?? 0)}</div></>
-          : <><label htmlFor="focus-duration">Duration (min)</label>
-            <div className="timer-duration"><input id="focus-duration" type="number" value={duration} min={1} max={180} required
-              onChange={event => setDuration(event.target.value)} /></div></>}
+          : <><label htmlFor="focus-duration">Duration</label>
+            <div className="timer-duration">
+              <PlannerInput id="focus-duration" type="number" inputMode="numeric" value={duration} min={1} max={180} required
+                onValueChange={setDuration} end="min" />
+            </div></>}
       </div>
       <div className="timer-field">
         {session ? <><span className="field-label">Task</span><p className="timer-task" title={session.task}>{session.task}</p></>
-          : <><label htmlFor="focus-task">Task</label><select id="focus-task" value={task?.id ?? ''} onChange={event => setSelected(event.target.value)}>
-          <option value="" disabled={Boolean(task)}>Choose a task</option>
-          {tasks.filter(item => item.status === 'pending' || item.id === task?.id).map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
-          </select></>}
+          : <GlassSelect label="Task" className="planner-select" tempo="quick" value={task?.id ?? null}
+            placeholder="Choose a task" onValueChange={id => setSelected(id ?? '')}
+            options={tasks.filter(item => item.status === 'pending' || item.id === task?.id)
+              .map(item => ({ value: item.id, label: item.title }))} />}
       </div>
       <div className="timer-actions">
-        {deadline ? <GlassButton key="pause" type="button" className="surface-control" icon={<Pause />} iconPosition="start" tempo="quick"
+        {deadline ? <GlassButton key="pause" type="button" size="lg" className="surface-control" icon={<Pause />} iconPosition="start" tempo="quick"
           onClick={event => { event.preventDefault(); pause() }}>Pause</GlassButton>
-          : <GlassButton key="start" type="submit" material="tinted" className="primary-glass" icon={<Play />} iconPosition="start" tempo="quick">
+          : <GlassButton key="start" type="submit" size="lg" material="tinted" className="primary-glass" icon={<Play />} iconPosition="start" tempo="quick">
             {done ? 'Start again' : session ? 'Resume' : 'Start timer'}
           </GlassButton>}
-        {session && <GlassButton type="button" className="surface-control timer-reset" icon={<RotateCcw />}
+        {session && <GlassButton type="button" size="lg" className="surface-control timer-reset" icon={<RotateCcw />}
           aria-label="Reset timer" tempo="quick" onClick={() => setSession(undefined)} />}
       </div>
     </form>
-    <div className="timer-notify">
+    <div className="timer-notify toggle-row">
       <Bell size={15} aria-hidden="true" />
-      <Switch label="Notify when finished" labelSide="left" size="sm" checked={notify} disabled={asking}
+      <Switch label="Notify when finished" labelSide="left" size="sm" theme="light" checked={notify} disabled={asking}
         color="#175CD3" onChange={checked => void setNotifications(checked)} />
     </div>
     {permissionMessage && <p className="metadata" role="status">{permissionMessage}</p>}

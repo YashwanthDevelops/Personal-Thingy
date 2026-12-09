@@ -76,6 +76,8 @@ The production build passed. A local Chrome review covered manual entry, partial
 
 The design audit fixes are implemented. Today gives task creation and completion more prominence, the editor discloses optional fields, and the timer controls stay in place across session states. Progress keeps the selected date visible and lets you browse one day at a time. Chrome verification covered the 320 px Today layout, timer completion, and simulated Gemini errors during analysis and review.
 
+The follow-up polish adds the registry’s Glass Input and Glass Select and gives task and routine dialogs a fixed header and footer. Chrome verification covered dialog overflow, scrolling a populated routine list at 390 × 460 px, and notification label contrast with the OS theme set to dark.
+
 ### Remaining checks
 
 - [ ] Reopening Today or mentioning a saved routine twice creates one task for that day.

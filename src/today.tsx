@@ -9,6 +9,7 @@ import { Assistant } from './assistant.tsx'
 import { FocusTimer } from './focus-timer.tsx'
 import type { PlannerProposal } from '../shared/proposals.ts'
 import { GlassButton } from './vendor/liquid-glass/glass-button.tsx'
+import { GlassSelect } from './vendor/liquid-glass/glass-select.tsx'
 import { GlassDropdownMenu, GlassDropdownMenuContent, GlassDropdownMenuItem, GlassDropdownMenuSeparator, GlassDropdownMenuTrigger } from './vendor/liquid-glass/glass-dropdown-menu.tsx'
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'full', timeZone: 'UTC' })
@@ -27,12 +28,13 @@ interface TodayProps {
 export function Today({ plan, busy, error, clearError, save, aiAvailable, propose, confirmProposal }: TodayProps) {
   const [budgetInput, setBudgetInput] = useState<string>()
   const [editor, setEditor] = useState<{ mode: 'new' | 'edit'; id: string }>()
+  const [editorOpen, setEditorOpen] = useState(false)
   const [deleted, setDeleted] = useState<Task>()
   const [notice, setNotice] = useState('')
   const [assistantOpen, setAssistantOpen] = useState(false)
   const nextRow = useRef<HTMLLIElement>(null)
   const planDetails = useRef<HTMLDetailsElement>(null)
-  const goalField = useRef<HTMLSelectElement>(null)
+  const goalField = useRef<HTMLElement>(null)
   const [timerShortcut, setTimerShortcut] = useState<HTMLDivElement | null>(null)
   const openedPlan = useRef('')
   const { tasks, availableMinutes, accepted } = plan
@@ -70,9 +72,26 @@ export function Today({ plan, busy, error, clearError, save, aiAvailable, propos
   function openEditor(task?: Task) {
     clearError()
     setEditor(task ? { mode: 'edit', id: task.id } : { mode: 'new', id: crypto.randomUUID() })
+    setEditorOpen(true)
   }
 
   function closeEditor() {
+    setEditorOpen(false)
+  }
+
+  function focusDailyGoal() {
+    const details = planDetails.current
+    if (!details) return
+    if (!details.open) {
+      details.dataset.jumpOpen = ''
+      details.open = true
+    }
+    requestAnimationFrame(() => {
+      goalField.current?.querySelector<HTMLButtonElement>('[role="combobox"]')?.focus()
+    })
+  }
+
+  function finishClosingEditor() {
     clearError()
     setEditor(undefined)
   }
@@ -118,10 +137,9 @@ export function Today({ plan, busy, error, clearError, save, aiAvailable, propos
           <div className="section-heading">
             <div className="today-summary">
               <p className="metadata">{completed} of {tasks.length} complete</p>
-              {required.length > 0 && <button type="button" className="goal-link" onClick={() => {
-                if (planDetails.current) planDetails.current.open = true
-                goalField.current?.focus()
-              }}>{goal && plan.commitmentTarget !== null ? `Daily goal · ${goal.completedQuantity}/${plan.commitmentTarget}` : 'Set daily goal'}</button>}
+              {required.length > 0 && <button type="button" className="goal-link" onClick={focusDailyGoal}>
+                {goal && plan.commitmentTarget !== null ? `Daily goal · ${goal.completedQuantity}/${plan.commitmentTarget}` : 'Set daily goal'}
+              </button>}
             </div>
             <div className="task-actions">
               {manualEntry}
@@ -193,15 +211,15 @@ export function Today({ plan, busy, error, clearError, save, aiAvailable, propos
         </section>
         <aside className="today-side" aria-label="Daily planning summary">
           <FocusTimer tasks={tasks} next={next} shortcut={timerShortcut} />
-          <details className="plan-details" ref={planDetails}>
-          <summary>Plan details</summary>
-          {required.length > 0 && <section className="goal-card" aria-labelledby="goal-heading">
-            <h2 id="goal-heading">Daily goal</h2>
-            <select ref={goalField} aria-label="Daily goal" value={goal?.id ?? ''} disabled={busy}
-              onChange={event => void change({ action: 'commitment', id: event.target.value || null }, 'Daily goal saved.')}>
-              <option value="">Choose a task</option>
-              {required.map(task => <option value={task.id} key={task.id}>{task.title}</option>)}
-            </select>
+          <details className="plan-details" ref={planDetails} onToggle={event => {
+            if (!event.currentTarget.open) delete event.currentTarget.dataset.jumpOpen
+          }}>
+          <summary className="disclosure">Plan details</summary>
+          {required.length > 0 && <section className="goal-card" aria-label="Daily goal settings" ref={goalField}>
+            <GlassSelect label="Daily goal" value={goal?.id ?? null} disabled={busy} placeholder="Choose a task"
+              className="planner-select" tempo="quick"
+              options={[{ value: 'none', label: 'No daily goal' }, ...required.map(task => ({ value: task.id, label: task.title }))]}
+              onValueChange={id => void change({ action: 'commitment', id: id === 'none' ? null : id }, 'Daily goal saved.')} />
             <p className="metadata">{goal && plan.commitmentTarget !== null
               ? `${goal.completedQuantity}/${plan.commitmentTarget} toward today’s goal`
               : 'Complete your goal to count the day toward your streak.'}</p>
@@ -211,7 +229,7 @@ export function Today({ plan, busy, error, clearError, save, aiAvailable, propos
           <form onSubmit={event => void saveAvailability(event)} className="budget-form">
             <label htmlFor="available-minutes">Available time (min)</label>
             <div className="form-row">
-              <input id="available-minutes" type="number" min="0" max={minutesLimit} value={availability}
+              <input className="plain-field" id="available-minutes" type="number" min="0" max={minutesLimit} value={availability}
                 placeholder="Set minutes" readOnly={busy} onChange={event => setBudgetInput(event.target.value)} />
               <GlassButton type="submit" className="surface-control" disabled={busy || availability === String(availableMinutes ?? '')}>Save</GlassButton>
             </div>
@@ -247,7 +265,8 @@ export function Today({ plan, busy, error, clearError, save, aiAvailable, propos
           onClick={() => void undo()}>Undo</GlassButton>
       </div>}
       <p className="screen-reader" role="status">{notice}</p>
-      {editor && <TaskEditor key={editor.id} mode={editor.mode} task={edited} busy={busy} close={closeEditor}
+      {editor && <TaskEditor key={editor.id} open={editorOpen} mode={editor.mode} task={edited} busy={busy}
+        requestClose={closeEditor} closed={finishClosingEditor}
         error={error || (editor.mode === 'edit' && !edited ? 'This task is no longer available.' : '')} submit={details => void saveTask(details)} />}
     </main>
   )

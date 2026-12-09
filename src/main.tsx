@@ -11,6 +11,7 @@ import { Routines } from './routines.tsx'
 import { GlassButton } from './vendor/liquid-glass/glass-button.tsx'
 import { GlassTabs } from './vendor/liquid-glass/glass-tabs.tsx'
 import { GlassBadge } from './vendor/liquid-glass/glass-badge.tsx'
+import { PlannerInput } from './planner-input.tsx'
 import './styles.css'
 
 const views = [
@@ -23,7 +24,7 @@ function App() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [view, setView] = useState<(typeof views)[number]['value']>('today')
-  const [routinesOpen, setRoutinesOpen] = useState(false)
+  const [routinesOpen, setRoutinesOpen] = useState<'open' | 'closing'>()
   const [aiAvailable, setAiAvailable] = useState<boolean>()
   const activeRequest = useRef(false)
   const progress = useProgress(plan)
@@ -91,7 +92,7 @@ function App() {
       await request('sign-out', {})
       setPlan(null)
       setView('today')
-      setRoutinesOpen(false)
+      setRoutinesOpen(undefined)
       setAiAvailable(undefined)
     })
   }
@@ -151,33 +152,33 @@ function App() {
           <h1>Sign in</h1>
           <form className="surface login-form" onSubmit={signIn}>
             <label htmlFor="password">Owner password</label>
-            <input id="password" type="password" autoComplete="current-password" aria-describedby={error ? 'password-error' : undefined} required
-              value={password} disabled={busy} onChange={event => setPassword(event.target.value)} />
+            <PlannerInput id="password" type="password" autoComplete="current-password" aria-describedby={error ? 'password-error' : undefined}
+              required value={password} disabled={busy} onValueChange={setPassword} />
             {error && <p className="error" id="password-error" role="alert">{error}</p>}
-            <GlassButton material="tinted" className="primary-glass" type="submit" disabled={busy}>
+            <GlassButton material="tinted" size="lg" className="primary-glass" type="submit" disabled={busy}>
               {busy ? 'Signing in…' : 'Sign in'}
             </GlassButton>
           </form>
           <details className="sign-in-help">
-            <summary>First time or lost your password?</summary>
+            <summary className="disclosure">First time or lost your password?</summary>
             <p>For the first setup, run <code>npm run setup</code> from the project folder. On Render, use the service’s Shell tab. To replace a lost password, run <code>npm run reset-password</code> there. Save the printed password, then paste it above.</p>
           </details>
         </main>
       ) : (
         <>
-          <div hidden={view !== 'today'}>
+          <div className="view-panel" hidden={view !== 'today'}>
             <Today key={plan.id} plan={plan} busy={busy} error={error} clearError={() => setError('')} save={save}
               aiAvailable={aiAvailable}
               propose={propose} confirmProposal={confirmProposal} />
           </div>
           {view === 'progress' && <Progress plan={plan} current={progress} />}
-          {view === 'settings' && <main className="page settings-page">
+          {view === 'settings' && <main className="page settings-page view-panel">
             <header className="day-heading"><h1>Settings</h1></header>
             <div className="settings-list">
               <section>
                 <div><h2>Routines</h2><p className="metadata">Choose the tasks that repeat on Today.</p></div>
                 <GlassButton className="surface-control" icon={<Repeat2 />} iconPosition="start" tempo="quick"
-                  disabled={busy} onClick={() => setRoutinesOpen(true)}>Manage routines <ChevronRight size={14} /></GlassButton>
+                  disabled={busy} onClick={() => setRoutinesOpen('open')}>Manage routines <ChevronRight size={14} /></GlassButton>
               </section>
               <section>
                 <div><h2>Gemini</h2><p className="metadata">Creates task and recap suggestions for you to review.</p></div>
@@ -187,7 +188,8 @@ function App() {
               </section>
             </div>
           </main>}
-          {routinesOpen && <Routines close={() => setRoutinesOpen(false)} updatePlan={setPlan} />}
+          {routinesOpen && <Routines open={routinesOpen === 'open'} requestClose={() => setRoutinesOpen('closing')}
+            closed={() => setRoutinesOpen(undefined)} updatePlan={setPlan} />}
         </>
       )}
     </>

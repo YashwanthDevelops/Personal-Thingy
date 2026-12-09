@@ -27,7 +27,7 @@ Use the device system font with San Francisco on Apple platforms and Segoe UI on
 | Section and dialog heading | 22 / 26 | 20 / 26 |
 | Task text | 17 / 24 | 17 / 24 |
 | Metadata | 14 / 20 | 15 / 20 |
-| Fields and actions | 40 px desktop controls, 44 px touch targets on narrow layouts | 17 / 22, 48 px touch targets |
+| Fields and actions | 40 px toolbar controls, 48 px glass fields and sheet actions, 44 px narrow touch targets | 17 / 22, 48 px touch targets |
 | Spacing | 8 px base, 32 px between sections, 16 px panel corners | 20 px outer margin, 12 px between groups, 18 px group corners, 24 px sheet top corners |
 
 Use consistent line icons for actions and visible words for choices. Separate adjacent glass controls by at least 8 px or put related actions in a shared group.
@@ -48,7 +48,9 @@ A folded checkmark, centered **Today / Progress / Settings** tabs, a goal streak
 | Progress | Label the date range for task metrics and the time span for streaks. Keep the selected day visible in the 26-week activity calendar. Provide previous and next day controls beside the saved outcomes. |
 | Settings | One list for routines and Gemini availability. Use New routine and Edit routine headings for the corresponding forms. |
 
-Use registry GlassTabs for navigation and AI modes, GlassButton for short actions, GlassDropdownMenu for task menus, GlassActionButton for AI analysis, GlassDialog for manual entry and routines, GlassBadge for Gemini status, and Switch for timer notifications. The registry source and its MIT notice live in `src/vendor/liquid-glass`. Use the components’ press, selection and loading animations. Honor reduced motion and reduced transparency. [Liquid Glass registry](https://liquidglass.onemorethink.dev/docs/installation)
+Use registry GlassTabs for navigation and AI modes, GlassButton for short actions, GlassDropdownMenu for task menus, GlassActionButton for AI analysis, GlassDialog for task entry and routines, and GlassBadge for Gemini status. Use GlassInput for the main fields, GlassSelect for pickers, Switch for preferences, and Checkbox for the optional task flag. The registry source and its MIT notice live in `src/vendor/liquid-glass`. [Liquid Glass registry](https://liquidglass.onemorethink.dev/docs/installation)
+
+Keep sheet titles and actions in place when the body scrolls. The routine list uses grouped rows with a chevron to show each row opens an editor. Keep the timer on a quiet reading surface and align its controls on 48 px rows. Use the kit’s press, menu, and dialog animations, with a short reveal when switching planner views. Honor reduced motion and reduced transparency.
 
 ## Phone system
 
