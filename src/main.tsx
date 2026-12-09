@@ -1,6 +1,7 @@
 import { StrictMode, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { createRoot } from 'react-dom/client'
+import { flushSync } from 'react-dom'
 import type { DailyPlan } from '../shared/plan.ts'
 import type { PlannerProposal } from '../shared/proposals.ts'
 import { Check, ChevronRight, Flame, LogOut, Repeat2 } from 'lucide-react'
@@ -100,8 +101,25 @@ function App() {
   function save(path: string, body: object) {
     return run(async () => {
       const response = await request(path, { ...body, planId: plan?.id })
-      setPlan(await response.json() as DailyPlan)
+      await showUpdatedPlan(await response.json() as DailyPlan)
     })
+  }
+
+  async function showUpdatedPlan(updated: DailyPlan) {
+    if (view !== 'today' || updated.tasks.length === plan?.tasks.length || document.hidden
+      || typeof document.startViewTransition !== 'function' || !CSS.supports('selector(:active-view-transition-type(task-list))')
+      || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setPlan(updated)
+      return
+    }
+
+    const transition = document.startViewTransition({
+      update: () => flushSync(() => setPlan(updated)),
+      types: ['task-list'],
+    })
+    // A skipped animation must not turn a successful save into an error.
+    void transition.ready.catch(() => {})
+    await transition.updateCallbackDone
   }
 
   async function propose(mode: 'morning' | 'recap', note: string) {
@@ -120,7 +138,7 @@ function App() {
     return run(async () => {
       const response = await request('ai/confirm', { planId: plan.id, proposalId })
       const result = await response.json() as { plan: DailyPlan; replayed: boolean }
-      setPlan(result.plan)
+      await showUpdatedPlan(result.plan)
       confirmed = true
     }, error => { throw error }).then(ok => ok && confirmed)
   }
@@ -129,15 +147,15 @@ function App() {
     <>
       <header className="topbar">
         <span className="brand"><span className="brand-mark" aria-hidden="true"><Check size={19} strokeWidth={3} /></span> Personal Thingy</span>
-        {plan && <GlassTabs aria-label="Planner view" options={views} value={view} onValueChange={setView}
+        {plan && <GlassTabs aria-label="Planner view" options={views} value={view} onValueChange={setView} size="lg"
           className="planner-tabs" highlightClassName="planner-highlight" />}
         {plan && <div className="topbar-actions">
-          {progress.report && <GlassButton className="surface-control streak-button" size="sm" icon={<Flame />}
+          {progress.report && <GlassButton className="surface-control streak-button" size="lg" icon={<Flame />}
             aria-label={`View current streak of ${progress.report.currentStreak} days`} iconPosition="start"
             tempo="quick" onClick={() => setView('progress')}>
             {progress.report.currentStreak}<span className="streak-unit">{progress.report.currentStreak === 1 ? ' day' : ' days'}</span>
           </GlassButton>}
-          <GlassButton className="surface-control sign-out" size="sm" tempo="quick" aria-label="Sign out" disabled={busy} onClick={signOut}>
+          <GlassButton className="surface-control sign-out" size="lg" tempo="quick" aria-label="Sign out" disabled={busy} onClick={signOut}>
             <LogOut size={16} aria-hidden="true" /><span className="sign-out-label">Sign out</span>
           </GlassButton>
         </div>}

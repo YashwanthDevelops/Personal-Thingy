@@ -124,7 +124,7 @@ export function Today({ plan, busy, error, clearError, save, aiAvailable, propos
   const percentage = availableMinutes
     ? Math.min(100, (planned / availableMinutes) * 100)
     : Number(planned > 0 && availableMinutes !== null) * 100
-  const manualEntry = <GlassButton material={!hasTasks && aiAvailable ? 'clear' : 'tinted'}
+  const manualEntry = <GlassButton size="lg" material={!hasTasks && aiAvailable ? 'clear' : 'tinted'}
     className={!hasTasks && aiAvailable ? 'surface-control' : 'primary-glass'} icon={<Plus />} iconPosition="start" tempo="quick"
     disabled={busy} onClick={() => openEditor()}>Add task</GlassButton>
 
@@ -135,34 +135,37 @@ export function Today({ plan, busy, error, clearError, save, aiAvailable, propos
         <h1>Today</h1>
       </header>
       {error && !editor && <p className="message error" role="alert">{error}</p>}
-      {hasTasks && (
-          <div className="section-heading">
+      {!hasTasks && !aiAvailable && <section className="empty-today surface">
+        <h2>No tasks yet</h2>
+        {manualEntry}
+      </section>}
+      <div id="today-assistant" data-populated={hasTasks || undefined} hidden={!aiAvailable || (hasTasks && !assistantOpen)}>
+        <Assistant plan={plan} propose={propose} confirm={confirmProposal} available={aiAvailable} busy={busy}
+          manualEntry={hasTasks ? undefined : manualEntry} />
+      </div>
+      {hasTasks && <div ref={setTimerShortcut} className="timer-shortcut" />}
+      {hasTasks && <div className="workspace-grid">
+        <section className="task-column" aria-labelledby="tasks-heading">
+          <header className="section-heading task-toolbar">
+            <h2 id="tasks-heading">Tasks</h2>
+            <div className="task-actions">
+              {manualEntry}
+              {aiAvailable && <GlassButton size="lg" className="surface-control" icon={<Sparkles />} iconPosition="start" tempo="quick"
+                disabled={busy} aria-expanded={assistantOpen} aria-controls="today-assistant"
+                onClick={() => { clearError(); setAssistantOpen(value => !value) }}>AI entry</GlassButton>}
+            </div>
+          </header>
+          <div className="task-panel today-panel">
             <div className="today-summary">
               <p className="metadata">{completed} of {tasks.length} complete</p>
               {required.length > 0 && <button type="button" className="goal-link" onClick={focusDailyGoal}>
                 {goal && plan.commitmentTarget !== null ? `Daily goal · ${goal.completedQuantity}/${plan.commitmentTarget}` : 'Set daily goal'}
               </button>}
             </div>
-            <div className="task-actions">
-              {manualEntry}
-              {aiAvailable && <GlassButton className="surface-control" icon={<Sparkles />} iconPosition="start" tempo="quick"
-                disabled={busy} aria-expanded={assistantOpen} aria-controls="today-assistant"
-                onClick={() => { clearError(); setAssistantOpen(value => !value) }}>AI entry</GlassButton>}
+            <div className="task-meter" role="progressbar" aria-label="Tasks completed" aria-valuemin={0}
+              aria-valuemax={tasks.length} aria-valuenow={completed}>
+              <span style={{ transform: `scaleX(${completed / tasks.length})` }} />
             </div>
-          </div>
-      )}
-      {!hasTasks && !aiAvailable && <section className="empty-today surface">
-        <h2>No tasks yet</h2>
-        {manualEntry}
-      </section>}
-      <div id="today-assistant" hidden={!aiAvailable || (hasTasks && !assistantOpen)}>
-        <Assistant plan={plan} propose={propose} confirm={confirmProposal} available={aiAvailable} busy={busy}
-          manualEntry={hasTasks ? undefined : manualEntry} />
-      </div>
-      {hasTasks && <div ref={setTimerShortcut} className="timer-shortcut" />}
-      {hasTasks && <div className="workspace-grid">
-        <section aria-label="Today’s tasks">
-          <div className="task-panel">
               <ul className="tasks">
                 {tasks.map((task, index) => {
                   const done = task.status === 'done'
@@ -172,6 +175,7 @@ export function Today({ plan, busy, error, clearError, save, aiAvailable, propos
                     neighborId: neighbor.id, direction }, `Task moved ${direction}.`)
                   return (
                     <li ref={next?.id === task.id ? nextRow : undefined}
+                      style={{ viewTransitionName: `planner-task-${task.id}` }}
                       className={`task-row${next?.id === task.id ? ' up-next' : ''}${done ? ' task-done' : ''}`} key={task.id}>
                       <div className="task-check">
                         <Checkbox shape="circle" theme="light" color="#175CD3" label="" ariaLabel={`Complete ${task.title}`}
@@ -213,7 +217,7 @@ export function Today({ plan, busy, error, clearError, save, aiAvailable, propos
         </section>
         <aside className="today-side" aria-label="Daily planning summary">
           <FocusTimer tasks={tasks} next={next} shortcut={timerShortcut} />
-          <details className="plan-details" ref={planDetails} onToggle={event => {
+          <details className="plan-details today-panel" ref={planDetails} onToggle={event => {
             if (!event.currentTarget.open) delete event.currentTarget.dataset.jumpOpen
           }}>
           <summary className="disclosure">Plan details</summary>

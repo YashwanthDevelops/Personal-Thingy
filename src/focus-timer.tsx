@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { FormEvent } from 'react'
+import type { CSSProperties, FormEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { ArrowDown, Bell, Clock3, Pause, Play, RotateCcw } from 'lucide-react'
 import type { Task } from '../shared/plan.ts'
@@ -9,7 +9,8 @@ import { PlannerInput } from './planner-input.tsx'
 import { GlassSelect } from './vendor/liquid-glass/glass-select.tsx'
 
 type Session = {
-  seconds: number
+  totalMs: number
+  remainingMs: number
   deadline: number | null
   task: string
 }
@@ -30,10 +31,17 @@ export function FocusTimer({ tasks, next, shortcut }: { tasks: Task[]; next?: Ta
   const [permissionMessage, setPermissionMessage] = useState('')
   const [asking, setAsking] = useState(false)
   const heading = useRef<HTMLHeadingElement>(null)
+  const primary = useRef<HTMLButtonElement>(null)
   const task = tasks.find(item => item.id === selected) ?? next
   const deadline = session?.deadline
-  const seconds = deadline ? Math.max(0, Math.ceil((deadline - now) / 1000)) : session?.seconds
-  const done = seconds === 0
+  const minutes = Number(duration)
+  const validDuration = Number.isInteger(minutes) && minutes >= 1 && minutes <= 180
+  const remainingMs = session
+    ? deadline ? Math.max(0, Math.min(session.totalMs, deadline - now)) : session.remainingMs
+    : (validDuration ? minutes : defaultMinutes) * 60_000
+  const seconds = Math.ceil(remainingMs / 1000)
+  const elapsed = session ? 1 - remainingMs / session.totalMs : 0
+  const done = Boolean(session) && remainingMs === 0
   const status = done ? 'Finished' : deadline ? 'Running' : 'Paused'
 
   useEffect(() => {
@@ -42,7 +50,7 @@ export function FocusTimer({ tasks, next, shortcut }: { tasks: Task[]; next?: Ta
     const interval = window.setInterval(tick, 250)
     document.addEventListener('visibilitychange', tick)
     const finish = window.setTimeout(() => {
-      setSession(current => current?.deadline === deadline ? { ...current, deadline: null, seconds: 0 } : current)
+      setSession(current => current?.deadline === deadline ? { ...current, deadline: null, remainingMs: 0 } : current)
       if (notify && 'Notification' in window && Notification.permission === 'granted') {
         try { new Notification('Focus session finished', { body: session.task }) } catch { /* Completion also appears in the planner. */ }
       }
@@ -75,41 +83,47 @@ export function FocusTimer({ tasks, next, shortcut }: { tasks: Task[]; next?: Ta
 
   function start(event: FormEvent) {
     event.preventDefault()
-    if (deadline) return
-    const minutes = Number(duration)
-    if (!Number.isInteger(minutes) || minutes < 1 || minutes > 180) return
+    if (deadline || !validDuration) return
     const timestamp = Date.now()
-    const remaining = session && !done ? session.seconds : minutes * 60
+    const previous = session && !done ? session : null
+    const totalMs = previous?.totalMs ?? minutes * 60_000
+    const remainingMs = previous?.remainingMs ?? totalMs
     setNow(timestamp)
-    setSession({ seconds: remaining, deadline: timestamp + remaining * 1000, task: session && !done ? session.task : task?.title ?? 'Focus session' })
+    setSession({ totalMs, remainingMs, deadline: timestamp + remainingMs, task: previous?.task ?? task?.title ?? 'Focus session' })
   }
 
   function pause() {
     if (!session?.deadline) return
-    const remaining = Math.max(0, Math.ceil((session.deadline - Date.now()) / 1000))
-    setSession({ ...session, seconds: remaining, deadline: null })
+    const remainingMs = Math.max(0, Math.min(session.totalMs, session.deadline - Date.now()))
+    setSession({ ...session, remainingMs, deadline: null })
   }
 
-  return <section className="focus-timer" aria-labelledby="timer-heading">
+  return <section className="focus-timer today-panel" aria-labelledby="timer-heading">
     <div className="timer-header"><Clock3 size={19} aria-hidden="true" />
       <h2 id="timer-heading" ref={heading} tabIndex={-1}>Focus timer</h2>
+      {session && <GlassButton type="button" className="surface-control timer-reset" icon={<RotateCcw />}
+        aria-label="Reset timer" tempo="quick" onClick={() => { setSession(undefined); primary.current?.focus() }} />}
     </div>
     {shortcut && session && createPortal(
       <button className="timer-jump" type="button" onClick={() => heading.current?.focus()}>
         <span>Focus timer <span className="metadata">· {status}</span></span>
-        <span className="timer-jump-time">{timeLabel(seconds ?? 0)} <ArrowDown size={16} aria-hidden="true" /></span>
+        <span className="timer-jump-time">{timeLabel(seconds)} <ArrowDown size={16} aria-hidden="true" /></span>
       </button>,
       shortcut,
     )}
+    <div className="timer-face">
+      <div className="timer-arc" role="progressbar" aria-label="Focus session elapsed" aria-valuemin={0} aria-valuemax={100}
+        aria-valuenow={Math.floor(elapsed * 100)} style={{ '--arc-sweep': `${elapsed * 180}deg` } as CSSProperties} />
+      <div className="timer-display">
+        <span className="timer-digits" role="timer" aria-label="Time remaining">{timeLabel(seconds)}</span>
+        <span className="timer-state">{session ? status : ''}</span>
+      </div>
+    </div>
     <form onSubmit={start} className="timer-form">
       <div className="timer-field">
-        {session ? <><span className="field-label">{status}</span>
-          <div className="timer-digits" role="timer" aria-label="Time remaining">{timeLabel(seconds ?? 0)}</div></>
-          : <><label htmlFor="focus-duration">Duration</label>
-            <div className="timer-duration">
-              <PlannerInput id="focus-duration" type="number" inputMode="numeric" value={duration} min={1} max={180} required
-                onValueChange={setDuration} end="min" />
-            </div></>}
+        <label htmlFor="focus-duration">Duration</label>
+        <PlannerInput id="focus-duration" type="number" inputMode="numeric" value={duration} min={1} max={180} required
+          readOnly={Boolean(session)} onValueChange={setDuration} end="min" />
       </div>
       <div className="timer-field">
         {session ? <><span className="field-label">Task</span><p className="timer-task" title={session.task}>{session.task}</p></>
@@ -118,15 +132,11 @@ export function FocusTimer({ tasks, next, shortcut }: { tasks: Task[]; next?: Ta
             options={tasks.filter(item => item.status === 'pending' || item.id === task?.id)
               .map(item => ({ value: item.id, label: item.title }))} />}
       </div>
-      <div className="timer-actions">
-        {deadline ? <GlassButton key="pause" type="button" size="lg" className="surface-control" icon={<Pause />} iconPosition="start" tempo="quick"
-          onClick={event => { event.preventDefault(); pause() }}>Pause</GlassButton>
-          : <GlassButton key="start" type="submit" size="lg" material="tinted" className="primary-glass" icon={<Play />} iconPosition="start" tempo="quick">
-            {done ? 'Start again' : session ? 'Resume' : 'Start timer'}
-          </GlassButton>}
-        {session && <GlassButton type="button" size="lg" className="surface-control timer-reset" icon={<RotateCcw />}
-          aria-label="Reset timer" tempo="quick" onClick={() => setSession(undefined)} />}
-      </div>
+      <GlassButton ref={primary} type={deadline ? 'button' : 'submit'} size="lg" material="tinted" className="primary-glass timer-primary"
+        icon={deadline ? <Pause /> : <Play />} iconPosition="start" tempo="quick"
+        onClick={deadline ? event => { event.preventDefault(); pause() } : undefined}>
+        {deadline ? 'Pause' : done ? 'Start again' : session ? 'Resume' : 'Start timer'}
+      </GlassButton>
     </form>
     <div className="timer-notify toggle-row">
       <Bell size={15} aria-hidden="true" />
@@ -134,6 +144,6 @@ export function FocusTimer({ tasks, next, shortcut }: { tasks: Task[]; next?: Ta
         color="#175CD3" onChange={checked => void setNotifications(checked)} />
     </div>
     {permissionMessage && <p className="metadata" role="status">{permissionMessage}</p>}
-    <p role="status" className={done ? 'timer-complete' : 'screen-reader'}>{done ? 'Focus session finished' : ''}</p>
+    <p role="status" className="screen-reader">{done ? 'Focus session finished' : ''}</p>
   </section>
 }

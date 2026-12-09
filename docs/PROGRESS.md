@@ -78,6 +78,8 @@ The design audit fixes are implemented. Today gives task creation and completion
 
 The follow-up polish adds the registry’s Glass Input and Glass Select and gives task and routine dialogs a fixed header and footer. Chrome verification covered dialog overflow, scrolling a populated routine list at 390 × 460 px, and notification label contrast with the OS theme set to dark.
 
+The updated Today design uses floating navigation pills, a task completion meter, and a larger timer panel. The countdown sits inside a semicircle that fills as the session elapses. Today keeps one page scroll and animates saved task additions, deletions and undo.
+
 ### Remaining checks
 
 - [ ] Reopening Today or mentioning a saved routine twice creates one task for that day.
