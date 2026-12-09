@@ -14,6 +14,9 @@ import { focusRing, useSyncedState, type Theme } from './shared'
 
 export type CheckboxProps = {
   checked?: boolean
+  /** Keep the parent as the source of truth when a change must be saved first. */
+  controlled?: boolean
+  ariaLabel?: string
   onChange?: (checked: boolean) => void
   label?: string
   description?: string
@@ -114,6 +117,8 @@ export function useGlassCap({
 
 export function Checkbox({
   checked = true,
+  controlled = false,
+  ariaLabel,
   onChange,
   label = 'Remember this device',
   description,
@@ -126,7 +131,8 @@ export function Checkbox({
   swell = 1.18,
 }: CheckboxProps) {
   const id = useId()
-  const [on, setOn] = useSyncedState(checked, onChange)
+  const [localValue, setLocalValue] = useSyncedState(checked, onChange)
+  const on = controlled ? checked : localValue
   const box = boxSizes[size]
   const pressedRef = useRef(false)
   const canvas = useGlassCap({
@@ -166,8 +172,12 @@ export function Checkbox({
     <div data-theme={theme} className="inline-flex items-start gap-3">
       <CheckboxControl
         id={id}
+        aria-label={ariaLabel}
         checked={on}
-        onCheckedChange={(next) => setOn(next === true)}
+        onCheckedChange={(next) => {
+          if (controlled) onChange?.(next === true)
+          else setLocalValue(next === true)
+        }}
         disabled={disabled}
         name={name}
         onPointerDown={() => (pressedRef.current = true)}

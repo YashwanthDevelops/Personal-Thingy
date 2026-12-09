@@ -10,6 +10,8 @@ import { FocusTimer } from './focus-timer.tsx'
 import type { PlannerProposal } from '../shared/proposals.ts'
 import { GlassButton } from './vendor/liquid-glass/glass-button.tsx'
 import { GlassSelect } from './vendor/liquid-glass/glass-select.tsx'
+import { PlannerInput } from './planner-input.tsx'
+import { Checkbox } from './vendor/liquid-glass/controls/Checkbox.tsx'
 import { GlassDropdownMenu, GlassDropdownMenuContent, GlassDropdownMenuItem, GlassDropdownMenuSeparator, GlassDropdownMenuTrigger } from './vendor/liquid-glass/glass-dropdown-menu.tsx'
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'full', timeZone: 'UTC' })
@@ -171,12 +173,12 @@ export function Today({ plan, busy, error, clearError, save, aiAvailable, propos
                   return (
                     <li ref={next?.id === task.id ? nextRow : undefined}
                       className={`task-row${next?.id === task.id ? ' up-next' : ''}${done ? ' task-done' : ''}`} key={task.id}>
-                      <button className="task-check" type="button" aria-label={`${done ? 'Reopen' : 'Complete'} ${task.title}`} aria-pressed={done}
-                        disabled={busy} onClick={() => progress(done ? 0 : task.targetQuantity)}>
-                        <span className="check-mark">{done && <Check size={15} strokeWidth={2.8} />}</span>
-                      </button>
+                      <div className="task-check">
+                        <Checkbox shape="circle" theme="light" color="#175CD3" label="" ariaLabel={`Complete ${task.title}`}
+                          checked={done} controlled disabled={busy} onChange={checked => progress(checked ? task.targetQuantity : 0)} />
+                      </div>
                       <div className="task-content">
-                        {next?.id === task.id && <span className="next-label">Up next</span>}
+                        <span className="next-label" aria-hidden={next?.id !== task.id}>Up next</span>
                         <button className="task-title" type="button" disabled={busy} onClick={() => openEditor(task)}>{task.title}</button>
                         {(task.estimatedMinutes !== null || task.optional) && <p className="metadata task-meta">
                           {task.estimatedMinutes !== null && <span><Clock3 size={13} /> {task.estimatedMinutes} min</span>}
@@ -192,8 +194,8 @@ export function Today({ plan, busy, error, clearError, save, aiAvailable, propos
                           disabled={busy || done} onClick={() => progress(task.completedQuantity + 1)}><Plus size={15} /></button>
                       </div>}
                       <GlassDropdownMenu tempo="quick">
-                        <GlassDropdownMenuTrigger asChild aria-label={`Actions for ${task.title}`} disabled={busy}>
-                          <button type="button" className="row-menu"><Ellipsis size={18} /></button>
+                        <GlassDropdownMenuTrigger aria-label={`Actions for ${task.title}`} className="row-menu" disabled={busy}>
+                          <Ellipsis aria-hidden="true" />
                         </GlassDropdownMenuTrigger>
                         <GlassDropdownMenuContent align="end" className="task-menu">
                           <GlassDropdownMenuItem onSelect={() => openEditor(task)}><Pencil /> Edit task</GlassDropdownMenuItem>
@@ -229,9 +231,9 @@ export function Today({ plan, busy, error, clearError, save, aiAvailable, propos
           <form onSubmit={event => void saveAvailability(event)} className="budget-form">
             <label htmlFor="available-minutes">Available time (min)</label>
             <div className="form-row">
-              <input className="plain-field" id="available-minutes" type="number" min="0" max={minutesLimit} value={availability}
-                placeholder="Set minutes" readOnly={busy} onChange={event => setBudgetInput(event.target.value)} />
-              <GlassButton type="submit" className="surface-control" disabled={busy || availability === String(availableMinutes ?? '')}>Save</GlassButton>
+              <PlannerInput id="available-minutes" type="number" inputMode="numeric" min="0" max={minutesLimit} value={availability}
+                placeholder="Set minutes" readOnly={busy} onValueChange={setBudgetInput} />
+              <GlassButton type="submit" size="lg" className="surface-control" disabled={busy || availability === String(availableMinutes ?? '')}>Save</GlassButton>
             </div>
           </form>
           <dl className="time-summary">

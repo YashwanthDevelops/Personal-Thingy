@@ -41,11 +41,11 @@ A folded checkmark, centered **Today / Progress / Settings** tabs, a goal streak
 | View | Layout and behavior |
 | --- | --- |
 | Today, empty | Show Add task. Offer the note composer when Gemini is available. |
-| Today, with tasks | Put completion and the daily goal shortcut above a ruled checklist. Keep Add task prominent and row menus quiet. Place the timer at right, with a compact session shortcut above the list on narrow layouts. |
+| Today, with tasks | Put completion and the daily goal shortcut above a ruled checklist. Use a circular Glass Checkbox and the registry menu trigger in fixed slots. Reserve the Up next label’s space so completion keeps rows in place. Place the timer at right, with a compact session shortcut above the list on narrow layouts. |
 | Task editor | Show Task name and Estimate first. Group target quantity, next step and optional status under More details. Expand it when editing a task with any of those values set. |
 | AI entry | Morning plan and evening recap share a composer. Put retry feedback below the note. Focus the review heading when suggestions arrive and require confirmation. |
 | Focus timer | Label the task and duration fields. Reserve large numbers for a session countdown and keep controls in position across states. Announce completion in the app and offer a browser notification with permission. |
-| Progress | Label the date range for task metrics and the time span for streaks. Keep the selected day visible in the 26-week activity calendar. Provide previous and next day controls beside the saved outcomes. |
+| Progress | Label the date range for task metrics and the time span for streaks. Keep the selected day visible in the 26-week activity calendar. Pin the previous and next day buttons beside the selected date and allow the date to wrap. |
 | Settings | One list for routines and Gemini availability. Use New routine and Edit routine headings for the corresponding forms. |
 
 Use registry GlassTabs for navigation and AI modes, GlassButton for short actions, GlassDropdownMenu for task menus, GlassActionButton for AI analysis, GlassDialog for task entry and routines, and GlassBadge for Gemini status. Use GlassInput for the main fields, GlassSelect for pickers, Switch for preferences, and Checkbox for the optional task flag. The registry source and its MIT notice live in `src/vendor/liquid-glass`. [Liquid Glass registry](https://liquidglass.onemorethink.dev/docs/installation)
