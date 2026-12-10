@@ -76,10 +76,21 @@ export async function propose(mode: 'morning' | 'recap', note: string, plan: Dai
     throw Object.assign(new Error('Gemini is unavailable right now. Your note is still here; continue manually or try again.'), { status: 503 })
   }
   if (!response.ok) {
-    const status = response.status === 429 ? 429 : 503
-    throw Object.assign(new Error(status === 429
-      ? 'Gemini rate limit reached. Your note is still here; continue manually or try again later.'
-      : 'Gemini could not create a proposal. Your note is still here; continue manually or try again.'), { status })
+    const providerError = await response.json().catch(() => null) as { error?: { status?: string } } | null
+    const providerStatus = providerError?.error?.status
+    if (response.status === 429 || providerStatus === 'RESOURCE_EXHAUSTED') {
+      throw Object.assign(new Error('Gemini rate limit reached. Your note is still here; try again later.'), { status: 429 })
+    }
+    if (response.status === 503 || providerStatus === 'UNAVAILABLE') {
+      throw Object.assign(new Error('Gemini is temporarily overloaded. The selected model is experiencing high demand. Wait a little, then try again; your note is still here.'), { status: 503 })
+    }
+    if (response.status === 401 || response.status === 403) {
+      throw Object.assign(new Error('Gemini rejected this API key or project. Check that the key and Gemini API access belong to the same Google AI Studio project.'), { status: 503 })
+    }
+    if (response.status === 404) {
+      throw Object.assign(new Error(`Gemini model “${model}” is unavailable to this project. Check GEMINI_MODEL in .env.`), { status: 503 })
+    }
+    throw Object.assign(new Error('Gemini rejected the request. Check the configured model and try again; your note is still here.'), { status: 503 })
   }
   const body = await response.json() as { candidates?: { content?: { parts?: { text?: string }[] } }[] }
   const raw = body.candidates?.[0]?.content?.parts?.map(part => part.text ?? '').join('') ?? ''
