@@ -59,11 +59,7 @@ svg { flex: none; }
   gap: 16px;
   margin-inline: auto;
   padding-block: 12px 10px;
-  background: #f6f4f2d9;
-  -webkit-backdrop-filter: saturate(150%) blur(18px);
-  backdrop-filter: saturate(150%) blur(18px);
-  border-bottom: 1px solid #dce2eb70;
-  transition: background-color 180ms var(--ease-out), box-shadow 180ms var(--ease-out);
+  background: transparent;
 }
 .brand { display: inline-flex; align-items: center; font-size: 22px; font-weight: 650; letter-spacing: -.035em; white-space: nowrap; }
 .topbar-actions { display: flex; justify-self: end; align-items: center; gap: 12px; }
