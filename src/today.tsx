@@ -228,7 +228,7 @@ export function Today({ plan, busy, error, clearError, save, aiAvailable, propos
               onValueChange={id => void change({ action: 'commitment', id: id === 'none' ? null : id }, 'Daily goal saved.')} />
             <p className="metadata">{goal && plan.commitmentTarget !== null
               ? `${goal.completedQuantity}/${plan.commitmentTarget} toward today’s goal`
-              : 'Complete your goal to count the day toward your streak.'}</p>
+              : 'Complete any required task to count today toward your streak.'}</p>
           </section>}
           <section className="budget" aria-labelledby="budget-heading">
           <h2 id="budget-heading">Time budget</h2>

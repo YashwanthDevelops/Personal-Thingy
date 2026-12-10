@@ -36,7 +36,7 @@ Use consistent line icons for actions and visible words for choices. Separate ad
 
 The updated desktop design uses a warm white backdrop with soft, rounded panels and blue glass controls. The laptop site always uses this light appearance, even when the operating system is set to dark.
 
-A folded checkmark, a large centered **Today / Progress / Settings** capsule, and separate capsules for the streak and Sign out form the floating header. On narrow screens, the tabs sit on a second row.
+A clean text-only **Momentum** wordmark leads the floating header. A large centered **Today / Board / Progress / Settings** capsule and separate capsules for the streak and Sign out complete it. On narrow screens, the tabs sit on a second row.
 
 | View | Layout and behavior |
 | --- | --- |
@@ -45,6 +45,7 @@ A folded checkmark, a large centered **Today / Progress / Settings** capsule, an
 | Task editor | Show Task name and Estimate first. Group target quantity, next step and optional status under More details. Expand it when editing a task with any of those values set. |
 | AI entry | Morning plan and evening recap share a composer. Put retry feedback below the note. Focus the review heading when suggestions arrive and require confirmation. |
 | Focus timer | Show remaining time inside a semicircle above Duration and Task. Fill the arc from 0% to 100% as the session elapses, hold on pause, and clear on reset. Keep the primary button in the same position. Announce completion in the app and offer a browser notification with permission. |
+| Board | Fill the available viewport beneath the navbar with the complete embedded Excalidraw workspace. Remove a separate page heading and card chrome. Show the quiet save status alongside Excalidraw’s toolbar and keep the canvas large on narrow screens. |
 | Progress | Place the four metrics in one panel with captions below the values. Give the activity calendar and selected day separate panels. Keep the selected day visible in the 26-week calendar, and pin the previous and next day buttons beside the wrapping date. |
 | Settings | Group Routines and Gemini in one panel with icons on the left and their controls on the right. The Gemini switch controls AI entry in this browser when the server offers Gemini. Use New routine and Edit routine headings for the corresponding forms. |
 

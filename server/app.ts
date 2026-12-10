@@ -36,11 +36,9 @@ export function createApp(store: ReturnType<typeof openStore>, options: { origin
     }
     next()
   })
-  api.use(express.json({ limit: '12kb' }))
-
   let retryAfter = 0
   let failures = 0
-  api.post('/session', (req, res) => {
+  api.post('/session', express.json({ limit: '12kb' }), (req, res) => {
     if (Date.now() >= retryAfter) {
       failures = 0
       retryAfter = Date.now() + 60_000
@@ -80,8 +78,30 @@ export function createApp(store: ReturnType<typeof openStore>, options: { origin
     next()
   })
 
+  api.use((req, res, next) => {
+    const limit = req.path === '/board' && req.method === 'POST' ? '45mb' : '12kb'
+    express.json({ limit })(req, res, next)
+  })
+
   api.get('/today', (_req, res) => {
     res.json(store.today(res.locals.owner))
+  })
+
+  api.get('/board', (_req, res) => {
+    res.json(store.readBoard(res.locals.owner))
+  })
+
+  api.post('/board', (req, res) => {
+    const scene = z.object({
+      elements: z.array(z.record(z.string(), z.unknown())).max(50_000),
+      appState: z.record(z.string(), z.unknown()).optional(),
+      files: z.record(z.string(), z.unknown()).optional(),
+    }).passthrough().safeParse(req.body?.scene)
+    if (!scene.success) {
+      res.status(400).json({ error: 'This drawing could not be saved. Check it and try again.' })
+      return
+    }
+    res.json({ updatedAt: store.saveBoard(res.locals.owner, scene.data) })
   })
 
   api.get('/progress', (req, res) => {
@@ -209,9 +229,12 @@ export function createApp(store: ReturnType<typeof openStore>, options: { origin
   api.use((_req, res) => {
     res.status(404).json({ error: 'This action is unavailable.' })
   })
-  app.use((error: { status?: number }, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+  app.use((error: { status?: number }, req: express.Request, res: express.Response, _next: express.NextFunction) => {
     if (error.status === 400 || error.status === 413) {
-      res.status(error.status).json({ error: 'The request could not be read.' })
+      const message = error.status === 413 && req.path === '/api/board'
+        ? 'This drawing is too large to save. Remove large images and try again.'
+        : 'The request could not be read.'
+      res.status(error.status).json({ error: message })
       return
     }
     console.error(error)

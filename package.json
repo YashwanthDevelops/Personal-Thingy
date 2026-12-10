@@ -10,12 +10,14 @@
     "setup": "node --env-file-if-exists=.env server/setup.ts",
     "reset-password": "node --env-file-if-exists=.env server/setup.ts --reset-password",
     "dev": "concurrently -k -n server,website \"node --env-file-if-exists=.env --watch server/index.ts\" \"vite\"",
+    "dev:mobile": "concurrently -k -n server,mobile \"node --env-file-if-exists=.env --watch server/index.ts --mobile\" \"vite --mode mobile --host 0.0.0.0 --port 5174 --strictPort --open /mobile/\"",
     "check": "tsc --noEmit",
     "build": "npm run check && vite build",
     "start": "node --env-file-if-exists=.env server/index.ts",
     "test": "node --test test/*.test.ts"
   },
   "dependencies": {
+    "@excalidraw/excalidraw": "^0.18.1",
     "@ui-sdk/core": "^0.1.0-beta.13",
     "@ui-sdk/react": "^0.1.0-beta.13",
     "express": "^5.3.0",

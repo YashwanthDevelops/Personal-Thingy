@@ -82,6 +82,11 @@ export function openStore(path: string) {
       revision INTEGER NOT NULL DEFAULT 1,
       UNIQUE (plan_id, position)
     ) STRICT;
+    CREATE TABLE IF NOT EXISTS board_scenes (
+      owner_id TEXT PRIMARY KEY REFERENCES owner(id),
+      scene_json TEXT NOT NULL,
+      updated_at INTEGER NOT NULL
+    ) STRICT;
   `)
 
   transaction(db, () => {
@@ -179,6 +184,19 @@ export function openStore(path: string) {
     },
     signOut(token: string) {
       db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(tokenHash(token))
+    },
+    readBoard(owner: Owner) {
+      const row = db.prepare('SELECT scene_json, updated_at AS updatedAt FROM board_scenes WHERE owner_id = ?')
+        .get(owner.id) as { scene_json: string; updatedAt: number } | undefined
+      return row ? { scene: JSON.parse(row.scene_json) as unknown, updatedAt: row.updatedAt } : { scene: null, updatedAt: null }
+    },
+    saveBoard(owner: Owner, scene: unknown) {
+      const updatedAt = Date.now()
+      db.prepare(`
+        INSERT INTO board_scenes (owner_id, scene_json, updated_at) VALUES (?, ?, ?)
+        ON CONFLICT(owner_id) DO UPDATE SET scene_json = excluded.scene_json, updated_at = excluded.updated_at
+      `).run(owner.id, JSON.stringify(scene), updatedAt)
+      return updatedAt
     },
     listRoutines: routines.list,
     seedRoutines(ownerId: string) {

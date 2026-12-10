@@ -1,10 +1,10 @@
-import { StrictMode, useEffect, useRef, useState } from 'react'
+import { StrictMode, Suspense, lazy, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { createRoot } from 'react-dom/client'
 import { flushSync } from 'react-dom'
 import type { DailyPlan } from '../shared/plan.ts'
 import type { PlannerProposal } from '../shared/proposals.ts'
-import { Check, ChevronRight, Flame, LogOut, Repeat2, Sparkles } from 'lucide-react'
+import { ChevronRight, Flame, LogOut, Repeat2, Sparkles } from 'lucide-react'
 import { Today } from './today.tsx'
 import { ApiError, formatError, request } from './api.ts'
 import { Progress, useProgress } from './progress.tsx'
@@ -15,8 +15,11 @@ import { Switch } from './vendor/liquid-glass/controls/Switch.tsx'
 import { PlannerInput } from './planner-input.tsx'
 import './styles.css'
 
+const Board = lazy(() => import('./board.tsx').then(module => ({ default: module.Board })))
+
 const views = [
-  { value: 'today', label: 'Today' }, { value: 'progress', label: 'Progress' }, { value: 'settings', label: 'Settings' },
+  { value: 'today', label: 'Today' }, { value: 'board', label: 'Board' },
+  { value: 'progress', label: 'Progress' }, { value: 'settings', label: 'Settings' },
 ] as const
 const geminiPreferenceKey = 'personal-thingy:gemini'
 
@@ -158,12 +161,12 @@ function App() {
   return (
     <>
       <header className="topbar">
-        <span className="brand"><span className="brand-mark" aria-hidden="true"><Check size={19} strokeWidth={3} /></span> Personal Thingy</span>
+        <span className="brand">Momentum</span>
         {plan && <GlassTabs aria-label="Planner view" options={views} value={view} onValueChange={setView} size="lg"
           className="planner-tabs" highlightClassName="planner-highlight" />}
         {plan && <div className="topbar-actions">
           {progress.report && <GlassButton className="surface-control streak-button" size="lg" icon={<Flame />}
-            aria-label={`View current streak of ${progress.report.currentStreak} days`} iconPosition="start"
+            aria-label={`View current streak of ${progress.report.currentStreak} ${progress.report.currentStreak === 1 ? 'day' : 'days'}`} iconPosition="start"
             tempo="quick" onClick={() => setView('progress')}>
             {progress.report.currentStreak}<span className="streak-unit">{progress.report.currentStreak === 1 ? ' day' : ' days'}</span>
           </GlassButton>}
@@ -202,6 +205,7 @@ function App() {
               propose={propose} confirmProposal={confirmProposal} />
           </div>
           {view === 'progress' && <Progress plan={plan} current={progress} />}
+          {view === 'board' && <Suspense fallback={<main className="page board-page view-panel"><p className="metadata" role="status">Opening your board tools…</p></main>}><Board /></Suspense>}
           {view === 'settings' && <main className="page settings-page view-panel">
             <header className="day-heading"><h1>Settings</h1></header>
             <div className="settings-list planner-panel">

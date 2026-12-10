@@ -6,9 +6,18 @@ export function readProgress(db: DatabaseSync, ownerId: string, today: string, e
   const start = shiftDate(end, 1 - length)
   const dates = db.prepare(`
     SELECT local_date AS date FROM daily_plans
-    JOIN tasks ON tasks.id = daily_plans.commitment AND tasks.plan_id = daily_plans.id
-    WHERE owner_id = ? AND local_date <= ? AND tasks.deleted = 0
-      AND tasks.completed_quantity >= daily_plans.commitment_target
+    WHERE owner_id = ? AND local_date <= ? AND (
+      (commitment IS NOT NULL AND commitment_target IS NOT NULL AND EXISTS (
+        SELECT 1 FROM tasks AS goal
+        WHERE goal.id = daily_plans.commitment AND goal.plan_id = daily_plans.id AND goal.deleted = 0
+          AND goal.completed_quantity >= daily_plans.commitment_target
+      ))
+      OR (commitment IS NULL AND EXISTS (
+        SELECT 1 FROM tasks AS completed
+        WHERE completed.plan_id = daily_plans.id AND completed.deleted = 0 AND completed.optional = 0
+          AND completed.completed_quantity >= completed.target_quantity
+      ))
+    )
     ORDER BY local_date DESC
   `).all(ownerId, today) as { date: string }[]
   let expected = dates[0]?.date === today ? today : shiftDate(today, -1)

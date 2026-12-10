@@ -85,6 +85,37 @@ test('routine defaults, Instagram steps, goals, and history survive a mixed week
   assert.equal(store.progress(owner, undefined, at(9)).currentStreak, 0)
 })
 
+test('streaks count one completed required task until a daily goal is selected', t => {
+  const owner = { id: 'owner', timeZone: 'Asia/Kolkata' }
+  const store = openStore(':memory:')
+  t.after(() => store.close())
+  store.createOwner(owner.timeZone)
+  const at = (day: number) => new Date(Date.UTC(2026, 11, day, 6))
+  const add = (planId: string, title: string, targetQuantity = 1) => {
+    const id = randomUUID()
+    assert.equal(store.addTask(planId, id, {
+      title, estimatedMinutes: null, targetQuantity, optional: false, nextStep: null,
+    }), true)
+    return id
+  }
+  const complete = (planId: string, id: string, amount: number) => {
+    assert.equal(store.changePlan(planId, { action: 'progress', id, revision: 1, amount }), undefined)
+  }
+
+  const day7 = store.today(owner, at(7))
+  complete(day7.id, add(day7.id, 'Study'), 1)
+  const day8 = store.today(owner, at(8))
+  const goal = add(day8.id, 'LeetCode', 2)
+  const other = add(day8.id, 'Placement prep')
+  assert.equal(store.changePlan(day8.id, { action: 'commitment', id: goal }), undefined)
+  complete(day8.id, goal, 1)
+  complete(day8.id, other, 1)
+
+  const report = store.progress(owner, undefined, at(8))
+  assert.equal(report.currentStreak, 1)
+  assert.equal(report.longestStreak, 1)
+})
+
 test('routine scheduling respects weekdays, pause, and a deleted occurrence', t => {
   const owner = { id: 'owner', timeZone: 'Asia/Kolkata' }
   const store = openStore(':memory:')

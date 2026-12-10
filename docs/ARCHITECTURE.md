@@ -2,17 +2,17 @@
 
 ## Product scope
 
-Personal Thingy serves one owner across two devices. The laptop website supports daily planning, manual editing, optional Gemini assistance, and performance review. The phone companion is an installable, online-first web app for reading and updating the same daily plan manually. Both devices use one private account.
+Momentum serves one owner across two devices. The laptop website supports daily planning, a personal drawing board, optional Gemini assistance, and performance review. The phone companion is an installable, online-first web app for reading and updating the same daily plan manually. Both devices use one private account.
 
 ## Application boundaries
 
 | Part | Responsibility |
 | --- | --- |
-| Laptop interface | React and TypeScript views for Today and Progress, including morning planning, plan review, evening recap, and history. |
+| Laptop interface | React and TypeScript views for Today, Board, Progress, and Settings, including morning planning, plan review, evening recap, history, and a full Excalidraw canvas. |
 | Phone interface | A separate Today layout in the same codebase. Supports add, edit, delete, check-off, and partial completion. |
 | Shared planning logic | Validate targets and durations, expand recurring tasks, calculate capacity, and apply confirmed edits. Both interfaces use the same rules. |
 | Application server | Authenticate the owner, authorize access to each record, persist changes, and call the optional AI provider. |
-| Shared database | SQLite stores dated plans and tasks in Phase 1. A persistent disk will hold the database when the website is deployed. |
+| Shared database | SQLite stores dated plans, tasks, and the owner’s serialized Excalidraw scene, including embedded image data. Local use stores it in `data/planner.sqlite`; a persistent disk is required when deployed. |
 | AI adapter | Accept a planning or recap request and return a structured proposal. Keep provider credentials on the server. |
 
 ## Phase 1 implementation
@@ -28,11 +28,15 @@ Today saves the time budget and acceptance state separately from tasks. The serv
 
 An in-place SQLite migration preserves the Phase 1 database. It adds plan acceptance, optional tasks, and a deletion flag. Undo clears the deletion flag, preserving the original task ID, count, and notes.
 
+## Board implementation
+
+The Board tab embeds the complete `@excalidraw/excalidraw` React app, including its drawing tools, library, import, and export actions. Changes are serialized with Excalidraw’s supported JSON serializer and saved through the authenticated `/api/board` endpoints to one owner-keyed SQLite record. The saved scene restores on the next visit and includes image files embedded into the scene. Board writes are debounced, and the page exposes a save state in the editor toolbar. The local server binds to `127.0.0.1` by default, so the board remains on the laptop unless the user chooses another host configuration.
+
 ## Phase 3 implementation
 
 - Daily and weekday routines generate tasks when Today opens. Each task keeps a stable routine ID and a snapshot of its title, target, estimate, and optional status. Reopening the same date reuses these records, including any occurrence deleted that day.
 - The starter list can adopt an existing same-name task for the current day while preserving its values. Instagram uses the last completed step on an earlier date to decide whether to record or edit.
-- The owner selects a required task as the daily goal. The plan stores its task ID and the target at selection. Today and Progress calculate their weekly figures from saved task records. An unfinished today can still extend yesterday’s streak, and a missed prior date ends it. Optional work contributes to task totals.
+- The owner can select a required task as the daily goal. The plan stores its task ID and the target at selection. If no goal is selected, completing any one required task counts that date toward the streak. Once a goal is selected, that goal must be met. An unfinished today can still extend yesterday’s streak, and a missed prior date ends it. Optional work contributes to task totals.
 - Time zone comes from the owner profile. History navigation reads saved plans for seven-date windows, and viewing history leaves daily records untouched.
 
 ## Records and invariants
@@ -52,7 +56,7 @@ Opening Today twice or mentioning an existing routine in a morning note should p
 2. **Plan.** Enter availability and tasks manually, or ask Gemini to interpret a note. Match proposed items to existing tasks and label optional work. Show total minutes and any overage before acceptance.
 3. **Work.** Save check-offs, quantities, next steps, and reordering as small updates. Advancing Instagram from recording to editing depends on completing the current step.
 4. **Review.** For an evening recap, show the proposed changes against current quantities. “Solved one today” means a daily total. “Solved one more” means an increment. Ask for clarification when the matching task or quantity is ambiguous; leave unmentioned work as recorded.
-5. **Measure.** Derive stats from confirmed records. A streak counts consecutive local dates on which the saved daily commitment was met. Show weekly consistency and partial outcomes alongside it. Optional tasks can contribute to output totals without affecting the streak.
+5. **Measure.** Derive stats from confirmed records. A streak counts consecutive local dates on which the saved daily commitment was met; when no commitment is selected, at least one required task must be complete. Show weekly consistency and partial outcomes alongside it. Optional tasks can contribute to output totals without affecting the streak.
 
 ## Cross-device consistency
 

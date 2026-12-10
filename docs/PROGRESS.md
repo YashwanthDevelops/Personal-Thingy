@@ -6,6 +6,7 @@
 
 - [x] One owner, one shared daily plan, and updates from two devices.
 - [x] Laptop Today and Progress views with manual planning and optional Gemini assistance.
+- [x] Laptop Board view with the embedded Excalidraw workspace and SQLite scene autosave.
 - [x] A separate mobile Today interface for manual capture, editing, deletion, and partial completion.
 - [x] Light and dark visual systems, selective Liquid Glass controls, and accessible interaction states.
 
@@ -20,6 +21,13 @@
 | 5 | Website release | The deployed daily workflow passes the laptop completion check in the delivery plan. | Deployment prepared; awaiting account and cost approval |
 | 6 | Mobile Today | After the website release, the installed companion supports manual task updates on the target phone. | Pending |
 | 7 | Cross-device verification and v1 release | Both devices agree after concurrent changes, retries, and a full daily workflow. | Pending |
+
+## Board implementation
+
+- [x] Add a Board tab between Today and Progress and embed the full Excalidraw editor.
+- [x] Autosave drawing elements, editor state, and embedded image files to an authenticated SQLite record.
+- [x] Restore the saved board after a page reload and keep the canvas expanded beneath the navbar.
+- [x] Build and smoke-check drawing, autosave, and restoration after reload.
 
 ## Acceptance checks
 
@@ -44,6 +52,7 @@
 - [x] Generate one task per eligible routine per date, preserve an existing same-name task, and keep a deleted occurrence from reappearing.
 - [x] Verify separate X and LinkedIn tasks, separate project tasks, optional research, and the completion-driven Instagram sequence.
 - [x] Verify a sample week with missed and partial days, historical targets after a routine change, and streaks from saved goals.
+- [x] Count one completed required task toward a streak when no daily goal is selected; preserve the stricter selected-goal rule.
 - [x] Select a chart day to see task outcomes and move between seven-day windows.
 
 ### Phase 4 implementation
