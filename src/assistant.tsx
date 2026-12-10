@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Check, Sparkles } from 'lucide-react'
 import type { DailyPlan } from '../shared/plan.ts'
@@ -34,6 +34,15 @@ export function Assistant({ plan, propose, confirm, available, busy, manualEntry
     if (proposal) reviewHeading.current?.focus()
   }, [proposal])
 
+  useLayoutEffect(() => {
+    const field = noteField.current
+    if (!field) return
+    field.style.height = 'auto'
+    const maxHeight = 240
+    field.style.height = `${Math.min(field.scrollHeight, maxHeight)}px`
+    field.style.overflowY = field.scrollHeight > maxHeight ? 'auto' : 'hidden'
+  }, [note])
+
   async function createProposal() {
     setWorking(true)
     setMessage('')
@@ -67,31 +76,42 @@ export function Assistant({ plan, propose, confirm, available, busy, manualEntry
     }
   }
 
+  function handleNoteKeyDown(event: React.KeyboardEvent<HTMLTextAreaElement>) {
+    if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return
+    event.preventDefault()
+    if (available && !working && !busy && !proposal && note.trim()) void createProposal()
+  }
+
   return <section className="assistant-card" aria-label="AI entry">
     {!manualEntry && <GlassTabs aria-label="Assistant mode" options={modes} value={mode} size="sm"
       className="planner-tabs" highlightClassName="planner-highlight"
       onValueChange={value => { if (!working && !busy) { setMode(value); setProposal(undefined); setMessage(''); setError('') } }} />}
-    <div className="composer-row">
+    <div className="assistant-composer">
       <label className="screen-reader" htmlFor="assistant-note">What do you want to plan or report?</label>
-      <textarea ref={noteField} className="plain-field" id="assistant-note" rows={2} maxLength={3000} value={note}
+      <textarea ref={noteField} className="composer-input" id="assistant-note" rows={1} maxLength={3000} value={note}
         placeholder={mode === 'morning' || manualEntry ? 'What do you want to get done today?' : 'What did you finish today?'}
-        readOnly={working || busy} aria-describedby="assistant-privacy"
+        readOnly={working || busy} aria-describedby="assistant-privacy" onKeyDown={handleNoteKeyDown}
         onChange={event => { setNote(event.target.value); setProposal(undefined); setMessage(''); setError('') }} />
-      {manualEntry}
+      <div className="composer-toolbar">
+        <div className="composer-toolbar-start">
+          {manualEntry}
+          {available && <span className="composer-hint">Enter to organize <span aria-hidden="true">·</span> Shift + Enter for a new line</span>}
+        </div>
+        {(available || working) && <GlassActionButton material="tinted" className="primary-glass composer-submit"
+          aria-label="Analyze note"
+          icon={<Sparkles />} pendingLabel="Analyzing…" successLabel="Ready to review" errorLabel="Try again"
+          disabled={!working && (busy || !note.trim() || Boolean(proposal))} resetKey={entryMode + note} resetAfter={1600}
+          onAction={createProposal}>Organize my day</GlassActionButton>}
+      </div>
     </div>
     <div className="composer-footer">
       <div className="composer-feedback">
         <p className="metadata assistant-privacy" id="assistant-privacy">
-          Gemini receives your note and today’s task details. Avoid personal or confidential information.
+          {available ? 'Gemini receives your note and today’s task details. Avoid personal or confidential information.' : 'Add a note to capture what you want to work on today.'}
         </p>
         {error && !proposal && <p className="error" role="alert">{error}</p>}
         {message && <p className="metadata" role="status">{message}</p>}
       </div>
-      {(available || working) && <GlassActionButton material="tinted" className="primary-glass"
-        aria-label="Analyze note"
-        icon={<Sparkles />} pendingLabel="Analyzing…" successLabel="Ready to review" errorLabel="Try again"
-        disabled={!working && (busy || !note.trim() || Boolean(proposal))} resetKey={entryMode + note} resetAfter={1600}
-        onAction={createProposal}>Analyze note</GlassActionButton>}
     </div>
     {proposal && <div className="proposal-preview">
       <div><h2 ref={reviewHeading} tabIndex={-1}>Review changes</h2><p className="metadata">{proposal.summary}</p></div>

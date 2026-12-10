@@ -49,15 +49,21 @@ button:disabled { opacity: .55; cursor: default; }
 svg { flex: none; }
 
 .topbar {
-  position: relative;
-  z-index: 5;
+  position: sticky;
+  top: 0;
+  z-index: 20;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
   width: min(calc(100% - clamp(40px, 12vw, 200px)), 1480px);
   gap: 16px;
   margin-inline: auto;
-  padding-block: 16px 8px;
+  padding-block: 12px 10px;
+  background: #f6f4f2d9;
+  -webkit-backdrop-filter: saturate(150%) blur(18px);
+  backdrop-filter: saturate(150%) blur(18px);
+  border-bottom: 1px solid #dce2eb70;
+  transition: background-color 180ms var(--ease-out), box-shadow 180ms var(--ease-out);
 }
 .brand { display: inline-flex; align-items: center; font-size: 22px; font-weight: 650; letter-spacing: -.035em; white-space: nowrap; }
 .topbar-actions { display: flex; justify-self: end; align-items: center; gap: 12px; }
@@ -265,12 +271,50 @@ details[open] > .disclosure::after { rotate: 45deg; }
 
 .assistant-card { display: grid; align-items: start; gap: 12px; }
 #today-assistant[data-populated]:not([hidden]) { margin-bottom: 24px; }
-.composer-row { display: flex; align-items: flex-start; gap: 16px; }
-.assistant-card textarea { min-height: 64px; padding: 16px; resize: vertical; line-height: 1.5; }
-.composer-row > button { margin-top: 12px; flex-shrink: 0; }
-.composer-footer { display: flex; flex-wrap: wrap; align-items: end; gap: 12px 16px; }
+.assistant-composer {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid #dce2eb;
+  border-radius: 24px;
+  background: linear-gradient(155deg, #ffffffed, #f7f9fcf2);
+  box-shadow: 0 8px 24px #242d4110, inset 0 1px 0 #ffffff;
+  transition: border-color 180ms var(--ease-out), box-shadow 180ms var(--ease-out), background-color 180ms var(--ease-out);
+}
+.assistant-composer:focus-within {
+  border-color: #8db5f2;
+  background: #fff;
+  box-shadow: 0 0 0 3px #0755e414, 0 12px 28px #242d4112, inset 0 1px 0 #fff;
+}
+.composer-input {
+  display: block;
+  width: 100%;
+  min-height: 82px;
+  max-height: 240px;
+  padding: 12px 13px 8px;
+  overflow-x: hidden;
+  border: 0;
+  border-radius: 14px;
+  outline: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.55;
+  resize: none;
+  caret-color: var(--accent);
+  scrollbar-width: none;
+}
+.composer-input::-webkit-scrollbar { display: none; }
+.composer-input::placeholder { color: #69758d; opacity: 1; }
+.composer-input:focus-visible { outline: 0; }
+.composer-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 2px 2px 1px; }
+.composer-toolbar-start { display: flex; flex: 1 1 180px; align-items: center; flex-wrap: wrap; gap: 10px 14px; min-width: 0; }
+.composer-toolbar .primary-glass { flex: none; }
+.composer-hint { color: var(--muted); font-size: 12px; line-height: 1.4; }
+.composer-footer { display: flex; flex-wrap: wrap; align-items: start; gap: 12px 16px; padding-inline: 4px; }
 .composer-feedback { display: grid; gap: 6px; min-width: 0; }
-.assistant-privacy { max-width: 65ch; background: var(--canvas); }
+.assistant-privacy { max-width: 65ch; background: transparent; }
 .proposal-preview { display: grid; gap: 12px; padding: 18px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); animation: reveal 170ms ease-out both; }
 .proposal-preview h2 + p { margin-top: 4px; }
 .proposal-preview ul { margin-top: 6px; padding-inline-start: 20px; list-style: disc; }
@@ -450,8 +494,8 @@ html:active-view-transition-type(task-list)::view-transition-new(*):only-child {
   .topbar-actions button { font-size: 14px; padding-inline: 14px; }
   .topbar .planner-tabs button, .assistant-card .planner-tabs button, .goal-link { min-height: var(--control-size); }
   .brand { font-size: 17px; }
-  .composer-row { gap: 10px; flex-wrap: wrap; }
-  .composer-row > button { margin-top: 0; }
+  .assistant-composer { border-radius: 20px; }
+  .composer-input { min-height: 88px; }
   .progress-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 16px; }
   .progress-metrics > div:nth-child(3) { border-left: 0; }
   .task-row { gap: 4px; padding-inline: 0; }
