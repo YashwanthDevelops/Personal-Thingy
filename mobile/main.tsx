@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { CSSProperties, FormEvent } from 'react'
 import { createRoot } from 'react-dom/client'
-import { Check, Clock3, LogOut, Plus, RefreshCw, Trash2, X } from 'lucide-react'
+import { Check, Clock3, LogOut, Pause, Play, Plus, RefreshCw, RotateCcw, Trash2, X } from 'lucide-react'
 import type { DailyPlan, Task } from '../shared/plan.ts'
+import { useFocusSession } from '../src/use-focus-session.ts'
 import './mobile.css'
 
 type TaskFields = { title: string; estimatedMinutes: number | null; targetQuantity: number; nextStep: string | null; optional: boolean }
@@ -19,6 +20,10 @@ function MobilePlanner() {
   const [title, setTitle] = useState('')
   const [minutes, setMinutes] = useState('')
   const [optional, setOptional] = useState(false)
+  const [timerMinutes, setTimerMinutes] = useState('25')
+  const [timerTaskId, setTimerTaskId] = useState<string>()
+  const [timerNow, setTimerNow] = useState(Date.now())
+  const { session: timerSession, syncError: timerSyncError, saveSession: saveTimerSession } = useFocusSession(!signedOut && Boolean(plan))
 
   const load = useCallback(async () => {
     setError('')
@@ -38,6 +43,34 @@ function MobilePlanner() {
   const tasks = plan?.tasks ?? []
   const completed = tasks.filter(task => task.status === 'done').length
   const estimate = useMemo(() => tasks.reduce((total, task) => total + (task.estimatedMinutes ?? 0), 0), [tasks])
+  const selectedTimerTask = timerTaskId === '' ? undefined
+    : tasks.find(task => task.id === timerTaskId && task.status === 'pending') ?? tasks.find(task => task.status === 'pending')
+  const timerRunning = Boolean(timerSession?.deadline)
+  const timerRemaining = timerSession
+    ? timerSession.deadline ? Math.max(0, timerSession.deadline - timerNow) : timerSession.remainingMs
+    : Number(timerMinutes || 25) * 60_000
+  const timerSeconds = Math.ceil(timerRemaining / 1000)
+  const timerDone = Boolean(timerSession) && timerRemaining === 0
+  const timerProgress = timerSession ? 1 - timerRemaining / timerSession.totalMs : 0
+
+  useEffect(() => {
+    if (!timerSession?.deadline) return
+    const tick = () => setTimerNow(Date.now())
+    const interval = window.setInterval(tick, 250)
+    document.addEventListener('visibilitychange', tick)
+    return () => { window.clearInterval(interval); document.removeEventListener('visibilitychange', tick) }
+  }, [timerSession?.deadline])
+
+  useEffect(() => {
+    if (!timerSession) return
+    setTimerMinutes(String(Math.ceil(timerSession.totalMs / 60_000)))
+    setTimerTaskId(timerSession.taskId ?? '')
+  }, [timerSession?.totalMs, timerSession?.taskId])
+
+  useEffect(() => {
+    const estimateMinutes = tasks.find(task => task.id === timerTaskId)?.estimatedMinutes
+    if (!timerSession && estimateMinutes) setTimerMinutes(String(estimateMinutes))
+  }, [timerTaskId, timerSession, tasks])
 
   async function post(path: string, body: object) {
     setBusy(true)
@@ -109,6 +142,28 @@ function MobilePlanner() {
     setSignedOut(true); setPlan(undefined)
   }
 
+  async function toggleTimer() {
+    if (timerSession === undefined || timerSyncError) return
+    if (timerSession?.deadline) {
+      const remainingMs = Math.max(0, Math.min(timerSession.totalMs, timerSession.deadline - Date.now()))
+      await saveTimerSession({ ...timerSession, remainingMs, deadline: null })
+      return
+    }
+    const minutes = Number(timerMinutes)
+    if (!Number.isInteger(minutes) || minutes < 1 || minutes > 180) return
+    const previous = timerSession && !timerDone ? timerSession : null
+    const totalMs = previous?.totalMs ?? minutes * 60_000
+    const remainingMs = previous?.remainingMs ?? totalMs
+    const task = timerTaskId === '' ? undefined : tasks.find(item => item.id === timerTaskId) ?? selectedTimerTask
+    setTimerNow(Date.now())
+    await saveTimerSession({ totalMs, remainingMs, deadline: Date.now() + remainingMs,
+      task: previous?.task ?? task?.title ?? 'Focus session', taskId: previous?.taskId ?? task?.id ?? null })
+  }
+
+  function formatTimer(seconds: number) {
+    return `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`
+  }
+
   const date = plan?.localDate
     ? new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' }).format(new Date(plan.localDate))
     : ''
@@ -120,7 +175,7 @@ function MobilePlanner() {
     {error && <p className="mobile-error" role="alert">{error}</p>}
     <form onSubmit={event => void signIn(event)} className="mobile-auth-form">
       <label htmlFor="owner-password">Owner password</label>
-      <input id="owner-password" type="password" autoComplete="current-password" value={password}
+      <input id="owner-password" type="password" autoComplete="current-password" minLength={4} maxLength={128} value={password}
         onChange={event => setPassword(event.target.value)} required />
       <button className="mobile-primary" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
     </form>
@@ -142,6 +197,30 @@ function MobilePlanner() {
       </div>
       <div className="mobile-overview-copy"><strong>{completed} of {tasks.length} complete</strong><span>{estimate} minutes planned</span></div>
       <span className="mobile-overview-count">{completed}/{tasks.length}</span>
+    </section>
+    <section className="mobile-focus-card" aria-label="Focus timer">
+      <header className="mobile-focus-header"><div><p className="mobile-eyebrow">STAY WITH ONE THING</p><h2>Focus timer</h2></div>
+        {timerSession && <button className="mobile-icon-button" type="button" aria-label="Reset timer" disabled={timerSession === undefined}
+          onClick={() => void saveTimerSession(null)}><RotateCcw size={17} /></button>}</header>
+      <div className="mobile-clock-wrap">
+        <div className="mobile-clock" style={{ '--timer-progress': `${timerProgress * 100}%` } as CSSProperties}>
+          <span>{formatTimer(timerSeconds)}</span><small>{timerDone ? 'Finished' : timerRunning ? 'Focus in progress' : timerSession ? 'Paused' : 'Ready when you are'}</small>
+        </div>
+      </div>
+      {!timerSession && <div className="mobile-focus-options">
+        <label>Duration <span className="mobile-input-suffix"><input type="number" inputMode="numeric" min="1" max="180" value={timerMinutes}
+          onChange={event => setTimerMinutes(event.target.value)} /><span>min</span></span></label>
+        <label>Task <select value={timerTaskId ?? selectedTimerTask?.id ?? ''} onChange={event => setTimerTaskId(event.target.value)}>
+          <option value="">Focus session</option>{tasks.filter(task => task.status === 'pending').map(task => <option key={task.id} value={task.id}>{task.title}</option>)}
+        </select></label>
+      </div>}
+      {timerSession && <p className="mobile-focus-task">{timerSession.task}</p>}
+      <button className="mobile-primary mobile-timer-action" type="button" disabled={timerSession === undefined || Boolean(timerSyncError)} onClick={() => void toggleTimer()}>
+        {timerRunning ? <><Pause size={17} /> Pause timer</> : <><Play size={17} /> {timerDone ? 'Start again' : timerSession ? 'Resume timer' : 'Start timer'}</>}
+      </button>
+      <p className={`mobile-sync-note${timerSyncError ? ' has-error' : ''}`} role="status">
+        {timerSyncError || 'Timer syncs with your laptop'}
+      </p>
     </section>
     <div className="mobile-list-heading"><div><h2>Your tasks</h2><p>A little progress adds up.</p></div>
       <button className="mobile-add-compact" type="button" onClick={() => openEditor()} aria-label="Add task"><Plus size={19} /></button>

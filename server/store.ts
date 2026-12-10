@@ -9,6 +9,7 @@ import { routineStore } from './routines.ts'
 import { readProgress } from './progress.ts'
 import type { Routine } from '../shared/routines.ts'
 import type { PlannerProposal } from '../shared/proposals.ts'
+import type { FocusTimerSession } from '../shared/focus-timer.ts'
 
 interface Owner {
   id: string
@@ -19,8 +20,7 @@ const ownerId = 'owner'
 export const sessionSeconds = 60 * 60 * 24 * 7
 const tokenHash = (token: string) => createHash('sha256').update(token).digest('hex')
 
-function generateCredentials() {
-  const password = randomBytes(24).toString('base64url')
+function generateCredentials(password = randomBytes(24).toString('base64url')) {
   const salt = randomBytes(16).toString('hex')
   return { password, salt, hash: scryptSync(password, salt, 64) }
 }
@@ -87,6 +87,11 @@ export function openStore(path: string) {
       scene_json TEXT NOT NULL,
       updated_at INTEGER NOT NULL
     ) STRICT;
+    CREATE TABLE IF NOT EXISTS focus_timer (
+      owner_id TEXT PRIMARY KEY REFERENCES owner(id),
+      session_json TEXT,
+      updated_at INTEGER NOT NULL
+    ) STRICT;
   `)
 
   transaction(db, () => {
@@ -143,6 +148,7 @@ export function openStore(path: string) {
 
   const findOwner = db.prepare('SELECT * FROM owner WHERE id = ?')
   const readTask = db.prepare('SELECT position, revision, target_quantity, completed_quantity, deleted, optional FROM tasks WHERE plan_id = ? AND id = ?')
+  const readFocusTimer = db.prepare('SELECT session_json AS sessionJson, updated_at AS updatedAt FROM focus_timer WHERE owner_id = ?')
   const routines = routineStore(db)
 
   return {
@@ -154,13 +160,13 @@ export function openStore(path: string) {
         .run(ownerId, salt, hash, timeZone)
       return result.changes === 1 ? password : null
     },
-    resetOwnerPassword() {
-      const { password, salt, hash } = generateCredentials()
+    resetOwnerPassword(password?: string) {
+      const { password: nextPassword, salt, hash } = generateCredentials(password)
       return transaction(db, () => {
         const result = db.prepare('UPDATE owner SET salt = ?, password_hash = ? WHERE id = ?').run(salt, hash, ownerId)
         if (result.changes === 0) return null
         db.prepare('DELETE FROM sessions WHERE owner_id = ?').run(ownerId)
-        return password
+        return nextPassword
       })
     },
     signIn(password: string) {
@@ -184,6 +190,19 @@ export function openStore(path: string) {
     },
     signOut(token: string) {
       db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(tokenHash(token))
+    },
+    focusTimer(ownerId: string) {
+      const row = readFocusTimer.get(ownerId) as { sessionJson: string | null; updatedAt: number } | undefined
+      return { session: row?.sessionJson ? JSON.parse(row.sessionJson) as FocusTimerSession : null, updatedAt: row?.updatedAt ?? 0 }
+    },
+    saveFocusTimer(ownerId: string, session: FocusTimerSession | null) {
+      db.prepare(`
+        INSERT INTO focus_timer (owner_id, session_json, updated_at) VALUES (?, ?, ?)
+        ON CONFLICT(owner_id) DO UPDATE SET session_json = excluded.session_json,
+          updated_at = MAX(focus_timer.updated_at + 1, excluded.updated_at)
+      `).run(ownerId, session ? JSON.stringify(session) : null, Date.now())
+      const row = readFocusTimer.get(ownerId) as { sessionJson: string | null; updatedAt: number } | undefined
+      return { session: row?.sessionJson ? JSON.parse(row.sessionJson) as FocusTimerSession : null, updatedAt: row?.updatedAt ?? 0 }
     },
     readBoard(owner: Owner) {
       const row = db.prepare('SELECT scene_json, updated_at AS updatedAt FROM board_scenes WHERE owner_id = ?')

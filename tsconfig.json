@@ -6,10 +6,12 @@
     "moduleResolution": "bundler",
     "jsx": "react-jsx",
     "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
     "noEmit": true,
     "allowImportingTsExtensions": true,
     "verbatimModuleSyntax": true,
     "skipLibCheck": true
   },
-  "include": ["server", "shared", "src", "test", "vite.config.ts"]
+  "include": ["server", "shared", "src", "mobile", "test", "vite.config.ts"]
 }

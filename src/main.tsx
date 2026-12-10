@@ -185,7 +185,7 @@ function App() {
           <h1>Sign in</h1>
           <form className="surface login-form" onSubmit={signIn}>
             <label htmlFor="password">Owner password</label>
-            <PlannerInput id="password" type="password" autoComplete="current-password" aria-describedby={error ? 'password-error' : undefined}
+            <PlannerInput id="password" type="password" autoComplete="current-password" minLength={4} maxLength={128} aria-describedby={error ? 'password-error' : undefined}
               required value={password} disabled={busy} onValueChange={setPassword} />
             {error && <p className="error" id="password-error" role="alert">{error}</p>}
             <GlassButton material="tinted" size="lg" className="primary-glass" type="submit" disabled={busy}>

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Excalidraw, serializeAsJSON } from '@excalidraw/excalidraw'
 import type { ExcalidrawInitialDataState } from '@excalidraw/excalidraw/types'
 import '@excalidraw/excalidraw/index.css'
-import { ApiError, formatError, request } from './api.ts'
+import { formatError, request } from './api.ts'
 import { GlassButton } from './vendor/liquid-glass/glass-button.tsx'
 
 type SaveState = 'loading' | 'saved' | 'saving' | 'error'

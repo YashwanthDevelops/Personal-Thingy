@@ -49,7 +49,7 @@ export function createApp(store: ReturnType<typeof openStore>, options: { origin
       return
     }
     const password: unknown = req.body?.password
-    const token = typeof password === 'string' && password.length === 32 ? store.signIn(password) : null
+    const token = typeof password === 'string' && password.length >= 4 && password.length <= 128 ? store.signIn(password) : null
     if (!token) {
       failures += 1
       res.status(401).json({ error: 'That password didn’t match.' })
@@ -85,6 +85,25 @@ export function createApp(store: ReturnType<typeof openStore>, options: { origin
 
   api.get('/today', (_req, res) => {
     res.json(store.today(res.locals.owner))
+  })
+
+  api.get('/timer', (_req, res) => {
+    res.json(store.focusTimer(res.locals.owner.id))
+  })
+
+  api.post('/timer', (req, res) => {
+    const timerSession = z.object({
+      totalMs: z.number().int().min(60_000).max(10_800_000),
+      remainingMs: z.number().int().min(0).max(10_800_000),
+      deadline: z.number().int().positive().nullable(),
+      task: z.string().trim().min(1).max(160),
+      taskId: uuid.nullable(),
+    }).refine(session => session.remainingMs <= session.totalMs).nullable().safeParse(req.body?.session)
+    if (!timerSession.success) {
+      res.status(400).json({ error: 'Check the focus timer values and try again.' })
+      return
+    }
+    res.json(store.saveFocusTimer(res.locals.owner.id, timerSession.data))
   })
 
   api.get('/board', (_req, res) => {

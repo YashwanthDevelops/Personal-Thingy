@@ -18,7 +18,7 @@ If you lose the password, run `npm run reset-password` from the project folder.
 
 ## Phone companion
 
-Run `npm run dev:mobile`, connect your phone to the laptop’s hotspot, and open the **Network** address printed in the terminal with `/mobile/` at the end. The phone companion shares the laptop’s local planner data. Keep the laptop awake while using it; this mode is intended for your private hotspot.
+Run `npm run dev:mobile` while the phone and laptop share a local network. At home, connect both to home Wi-Fi; at the hostel, connect the laptop to the phone’s hotspot. Open the **Network** address printed in the terminal with `/mobile/` at the end. The phone companion shares the laptop’s local planner data. Keep the laptop awake and the command running while using it.
 
 ## Development
 
@@ -28,4 +28,4 @@ Gemini assistance is optional and disabled by default. See [Phase 4 notes](docs/
 
 The Board embeds [Excalidraw](https://github.com/excalidraw/excalidraw) under its MIT license. Its saved scene is stored with the planner’s local SQLite data.
 
-[Deployment](docs/DEPLOYMENT.md) · [Roadmap](docs/PLAN.md) · [Architecture](docs/ARCHITECTURE.md) · [Design](docs/DESIGN.md) · [Progress](docs/PROGRESS.md)
+[Roadmap](docs/PLAN.md) · [Architecture](docs/ARCHITECTURE.md) · [Design](docs/DESIGN.md) · [Progress](docs/PROGRESS.md)

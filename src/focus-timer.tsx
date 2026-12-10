@@ -7,13 +7,7 @@ import { Switch } from './vendor/liquid-glass/controls/Switch.tsx'
 import { GlassButton } from './vendor/liquid-glass/glass-button.tsx'
 import { PlannerInput } from './planner-input.tsx'
 import { GlassSelect } from './vendor/liquid-glass/glass-select.tsx'
-
-type Session = {
-  totalMs: number
-  remainingMs: number
-  deadline: number | null
-  task: string
-}
+import { useFocusSession } from './use-focus-session.ts'
 
 const defaultMinutes = 25
 
@@ -25,8 +19,8 @@ function timeLabel(seconds: number) {
 export function FocusTimer({ tasks, next, shortcut }: { tasks: Task[]; next?: Task; shortcut: HTMLDivElement | null }) {
   const [duration, setDuration] = useState(String(defaultMinutes))
   const [selected, setSelected] = useState('')
-  const [session, setSession] = useState<Session>()
-  const [now, setNow] = useState(0)
+  const { session, syncError, saveSession } = useFocusSession(true)
+  const [now, setNow] = useState(Date.now())
   const [notify, setNotify] = useState(false)
   const [permissionMessage, setPermissionMessage] = useState('')
   const [asking, setAsking] = useState(false)
@@ -50,7 +44,7 @@ export function FocusTimer({ tasks, next, shortcut }: { tasks: Task[]; next?: Ta
     const interval = window.setInterval(tick, 250)
     document.addEventListener('visibilitychange', tick)
     const finish = window.setTimeout(() => {
-      setSession(current => current?.deadline === deadline ? { ...current, deadline: null, remainingMs: 0 } : current)
+      setNow(Date.now())
       if (notify && 'Notification' in window && Notification.permission === 'granted') {
         try { new Notification('Focus session finished', { body: session.task }) } catch { /* Completion also appears in the planner. */ }
       }
@@ -60,7 +54,7 @@ export function FocusTimer({ tasks, next, shortcut }: { tasks: Task[]; next?: Ta
       window.clearTimeout(finish)
       document.removeEventListener('visibilitychange', tick)
     }
-  }, [deadline, session, notify])
+  }, [deadline, notify, session?.task])
 
   async function setNotifications(checked: boolean) {
     setPermissionMessage('')
@@ -83,19 +77,20 @@ export function FocusTimer({ tasks, next, shortcut }: { tasks: Task[]; next?: Ta
 
   function start(event: FormEvent) {
     event.preventDefault()
-    if (deadline || !validDuration) return
+    if (deadline || session === undefined || !validDuration) return
     const timestamp = Date.now()
     const previous = session && !done ? session : null
     const totalMs = previous?.totalMs ?? minutes * 60_000
     const remainingMs = previous?.remainingMs ?? totalMs
     setNow(timestamp)
-    setSession({ totalMs, remainingMs, deadline: timestamp + remainingMs, task: previous?.task ?? task?.title ?? 'Focus session' })
+    void saveSession({ totalMs, remainingMs, deadline: timestamp + remainingMs,
+      task: previous?.task ?? task?.title ?? 'Focus session', taskId: previous?.taskId ?? task?.id ?? null })
   }
 
   function pause() {
     if (!session?.deadline) return
     const remainingMs = Math.max(0, Math.min(session.totalMs, session.deadline - Date.now()))
-    setSession({ ...session, remainingMs, deadline: null })
+    void saveSession({ ...session, remainingMs, deadline: null })
   }
 
   function selectTask(id: string | null) {
@@ -108,7 +103,7 @@ export function FocusTimer({ tasks, next, shortcut }: { tasks: Task[]; next?: Ta
     <div className="timer-header"><Clock3 size={19} aria-hidden="true" />
       <h2 id="timer-heading" ref={heading} tabIndex={-1}>Focus timer</h2>
       {session && <GlassButton type="button" className="surface-control timer-reset" icon={<RotateCcw />}
-        aria-label="Reset timer" tempo="quick" onClick={() => { setSession(undefined); primary.current?.focus() }} />}
+        aria-label="Reset timer" tempo="quick" onClick={() => { void saveSession(null); primary.current?.focus() }} />}
     </div>
     {shortcut && session && createPortal(
       <button className="timer-jump" type="button" onClick={() => heading.current?.focus()}>
@@ -122,7 +117,7 @@ export function FocusTimer({ tasks, next, shortcut }: { tasks: Task[]; next?: Ta
         aria-valuenow={Math.floor(elapsed * 100)} style={{ '--arc-sweep': `${elapsed * 180}deg` } as CSSProperties} />
       <div className="timer-display">
         <span className="timer-digits" role="timer" aria-label="Time remaining">{timeLabel(seconds)}</span>
-        <span className="timer-state">{session ? status : ''}</span>
+        <span className="timer-state">{session ? status : syncError ? 'Offline' : ''}</span>
       </div>
     </div>
     <form onSubmit={start} className="timer-form">
@@ -140,7 +135,7 @@ export function FocusTimer({ tasks, next, shortcut }: { tasks: Task[]; next?: Ta
       </div>
       <GlassButton ref={primary} type={deadline ? 'button' : 'submit'} size="lg" material="tinted" className="primary-glass timer-primary"
         icon={deadline ? <Pause /> : <Play />} iconPosition="start" tempo="quick"
-        onClick={deadline ? event => { event.preventDefault(); pause() } : undefined}>
+        disabled={session === undefined || Boolean(syncError)} onClick={deadline ? event => { event.preventDefault(); pause() } : undefined}>
         {deadline ? 'Pause' : done ? 'Start again' : session ? 'Resume' : 'Start timer'}
       </GlassButton>
     </form>

@@ -1,13 +1,14 @@
 # Delivery progress
 
-**Phase 4 is implemented.** The laptop website now has morning-plan and evening-recap proposal flows. Gemini is disabled by default pending confirmation that its current terms allow this personal-use scenario; all manual planning stays available.
+**Laptop phases 1–5 are implemented.** The website remains local to the laptop. Gemini is disabled by default pending confirmation that its current terms allow this personal-use scenario; manual planning stays available.
 
 ## Decisions finalized
 
 - [x] One owner, one shared daily plan, and updates from two devices.
 - [x] Laptop Today and Progress views with manual planning and optional Gemini assistance.
 - [x] Laptop Board view with the embedded Excalidraw workspace and SQLite scene autosave.
-- [x] A separate mobile Today interface for manual capture, editing, deletion, and partial completion.
+- [x] A separate mobile Today interface for manual capture, editing, deletion, and check-off.
+- [x] A focus timer shared between laptop and phone through the local database.
 - [x] Light and dark visual systems, selective Liquid Glass controls, and accessible interaction states.
 
 ## Implementation milestones
@@ -18,9 +19,9 @@
 | 2 | Website manual planning | The owner can plan a day, log partial progress, and resume it on the laptop. | Complete |
 | 3 | Website routines and Progress | A sample week verifies recurrence, partial outcomes, history, and streaks. | Complete |
 | 4 | Website Gemini planning and recap | Reviewed proposals apply once and provider failures preserve manual planning. | Implemented; provider eligibility and live call pending |
-| 5 | Website release | The deployed daily workflow passes the laptop completion check in the delivery plan. | Deployment prepared; awaiting account and cost approval |
-| 6 | Mobile Today | After the website release, the installed companion supports manual task updates on the target phone. | Pending |
-| 7 | Cross-device verification and v1 release | Both devices agree after concurrent changes, retries, and a full daily workflow. | Pending |
+| 5 | Private laptop release | The local workflow runs on the laptop and preserves its SQLite data. | Implemented; restart and recovery check pending |
+| 6 | Mobile Today | Phone browser edits the same plan and shares timer state over a local network. | Implemented; target-device check pending |
+| 7 | Cross-device verification and v1 release | Both devices agree after task updates, timer controls, and concurrent edits. | In progress; real-device verification pending |
 
 ## Board implementation
 
@@ -67,15 +68,14 @@
 
 The source compiled and the production website built successfully with `npm run build`. Live Gemini behavior has not been exercised.
 
-### Phase 5 release preparation
+### Phase 5 local release
 
-- [x] Add a production Docker image, Docker secret exclusions, Render Blueprint, persistent SQLite mount, and Singapore region configuration.
-- [x] Add a public health check and use Render’s HTTPS service URL for origin checks and secure session cookies.
-- [x] Build production assets and smoke-check the production server: `/` returns 200, `/healthz` returns 200, and signed-out `/api/today` returns 401.
-- [ ] Deploy the Blueprint, initialize the owner through Render’s paid Shell, and verify saved data after a redeploy.
-- [ ] Exercise the complete daily workflow, preferences, focus states, and two simultaneous browser sessions on the deployed laptop site.
+- [x] Keep the website and SQLite data on the laptop by default.
+- [x] Add an optional phone development mode that serves the mobile UI on the local network and proxies API requests to the laptop.
+- [x] Keep AI disabled by default and retain manual planning when the provider is unavailable.
+- [ ] Exercise the complete daily workflow and saved state after restarting the laptop server.
 
-External release is waiting for Render account access and approval of the recurring price. The prepared service is estimated at $7/month compute plus $0.25/month for its 1 GB persistent disk, before tax; see [deployment details](DEPLOYMENT.md). Docker is not installed on this machine, so the container image itself has not been built locally.
+No public deployment is configured. The phone companion needs the laptop awake and both devices on the same home Wi-Fi or phone hotspot.
 
 ### Website redesign
 
@@ -91,11 +91,12 @@ The updated Today design uses floating navigation pills, a task completion meter
 
 ### Remaining checks
 
+- [ ] On the target phone and laptop, start, pause, resume, and reset the focus timer from each device and confirm both views update within a second.
 - [ ] Reopening Today or mentioning a saved routine twice creates one task for that day.
-- [ ] Reordering on the laptop preserves a partial completion just saved on the phone.
-- [ ] A retried **+1** or confirmed recap applies once. Conflicting edits surface the latest value.
+- [ ] A task completed on the phone appears complete in an already-open laptop session.
+- [ ] A retried laptop **+1** or confirmed recap applies once. Conflicting edits surface the latest value.
 - [ ] “Solved one today” preserves an existing 1/2. “Solved one more” proposes 2/2.
-- [ ] Verify deletion, undo, and recovery from failed or stale saves on the target phone.
+- [ ] Verify task deletion and recovery from failed saves on the target phone; verify undo on the laptop.
 - [ ] The last mobile row stays reachable above the add button.
 
 Use the [delivery plan](PLAN.md) for phase scope and sequencing, [Architecture](ARCHITECTURE.md) for behavior, and [Design](DESIGN.md) for presentation. Mark work complete after its acceptance condition has been observed.

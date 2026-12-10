@@ -2,17 +2,17 @@
 
 ## Product scope
 
-Momentum serves one owner across two devices. The laptop website supports daily planning, a personal drawing board, optional Gemini assistance, and performance review. The phone companion is an installable, online-first web app for reading and updating the same daily plan manually. Both devices use one private account.
+Momentum serves one owner across two devices. The laptop website supports daily planning, a personal drawing board, optional Gemini assistance, and performance review. The phone companion is a mobile web app for reading and updating the same daily plan manually. Both devices use one private account and the laptop’s local SQLite database.
 
 ## Application boundaries
 
 | Part | Responsibility |
 | --- | --- |
 | Laptop interface | React and TypeScript views for Today, Board, Progress, and Settings, including morning planning, plan review, evening recap, history, and a full Excalidraw canvas. |
-| Phone interface | A separate Today layout in the same codebase. Supports add, edit, delete, check-off, and partial completion. |
+| Phone interface | A separate Today layout in the same codebase. Supports add, edit, delete, check-off, and shared focus timer controls. |
 | Shared planning logic | Validate targets and durations, expand recurring tasks, calculate capacity, and apply confirmed edits. Both interfaces use the same rules. |
 | Application server | Authenticate the owner, authorize access to each record, persist changes, and call the optional AI provider. |
-| Shared database | SQLite stores dated plans, tasks, and the owner’s serialized Excalidraw scene, including embedded image data. Local use stores it in `data/planner.sqlite`; a persistent disk is required when deployed. |
+| Shared database | SQLite stores dated plans, tasks, the focus timer session, and the owner’s serialized Excalidraw scene, including embedded image data. Local use stores it in `data/planner.sqlite`. |
 | AI adapter | Accept a planning or recap request and return a structured proposal. Keep provider credentials on the server. |
 
 ## Phase 1 implementation
@@ -20,7 +20,7 @@ Momentum serves one owner across two devices. The laptop website supports daily 
 - **React and Vite.** React renders sign-in and Today. Vite serves and rebuilds the website during development and proxies API requests to the Node server. The Express server serves the built frontend and API from one origin in production.
 - **Owner authentication.** `npm run setup` creates a single owner with a generated password, salted scrypt hash, and planning time zone. Sign-in issues an HTTP-only session cookie. SQLite stores a hash of the session token so the server can expire it and revoke it on sign-out.
 - **SQLite.** A unique constraint on owner and local date makes repeated visits reuse one plan. Task IDs are generated once per submission so a retried save preserves one task. The default time zone is `Asia/Kolkata`. Set `PLANNER_TIME_ZONE` in `.env` before creating the owner to use a different zone.
-- **Hosting.** Phase 1 runs on the laptop. Phase 5 prepares a Render Docker web service in Singapore with a 1 GB persistent disk at `/var/data`. `DATABASE_PATH` points to the disk-backed SQLite file. The server uses Render’s `RENDER_EXTERNAL_URL` as the HTTPS origin unless a custom `APP_ORIGIN` is configured. The service is single-instance to keep SQLite writes on one disk.
+- **Local access.** The desktop site binds to `127.0.0.1:3000`. `npm run dev:mobile` starts a companion API on `127.0.0.1:3001` and a Vite mobile page on port `5174`, reachable from another device on the same local network. Vite proxies phone requests to the laptop API; the API and SQLite database are not directly exposed to the network.
 
 ## Phase 2 implementation
 
@@ -47,6 +47,7 @@ The Board tab embeds the complete `@excalidraw/excalidraw` React app, including 
 | Routine | Name, recurrence, target quantity, unit, estimated minutes, priority, and any sequence such as record → edit. |
 | Daily plan | Owner, local date, available minutes, confirmed commitment for the day, and ordered tasks. Keep one plan per owner and date. |
 | Daily task | Stable ID, optional source routine, title, ordering, duration, target, completed quantity, status, optional next-step note, and revision. Snapshot routine values when creating the task so later changes preserve history. |
+| Focus timer | Owner-wide current session, task label, total and remaining duration, running deadline, and update revision. A reset clears the session. |
 
 Opening Today twice or mentioning an existing routine in a morning note should produce one instance of that routine for the day. X and LinkedIn have separate completion records even when planned as one writing session. Open-source and personal project tasks also remain distinct. A counted task such as LeetCode can be partially complete. Optional research is excluded from the daily commitment by default.
 
@@ -60,7 +61,7 @@ Opening Today twice or mentioning an existing routine in a morning note should p
 
 ## Cross-device consistency
 
-- Load current server state on open and refresh it when a device returns to the foreground. After a successful write, display the confirmed result. Live subscriptions can be considered if that proves insufficient.
+- Load current server state on open and refresh it when a device returns to the foreground. The timer polls the server every second so a start, pause, resume, or reset on one device appears on the other. Countdown display derives from the saved deadline, so it stays aligned without sending a write every second.
 - Send field-level changes. Reordering task IDs on the laptop must preserve quantities updated from the phone. Check the relevant revision before changing an already-edited field and offer the latest value for review when edits conflict.
 - Apply each accepted AI proposal as one transaction. Give confirmations and manual increments a stable operation ID so retries cannot double progress. Reject stale proposals affecting tasks that changed on the other device and refresh the preview.
 - Support undo for deletion. A failed save keeps the pending edit visible with a retry action. Only confirmed saves count toward stats.
